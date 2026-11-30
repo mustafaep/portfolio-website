@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { DitherField } from '@/components/dither-field';
+import { DitherImage } from '@/components/dither-image';
 import { JsonLd } from '@/components/json-ld';
 import { OutLink, Row, Shell } from '@/components/primitives';
 import { Reveal } from '@/components/reveal';
@@ -39,13 +41,28 @@ export function HomeView({ locale }: { locale: Locale }) {
         than ch for the same reason: ch is the width of the font's "0" glyph and
         so is family-dependent, while em only tracks font-size.
       */}
+      {/*
+        The dither figure sits behind the copy on wide screens, masked to fade
+        out toward the text column so the headline never sits on dense dots.
+        On narrow screens it drops below the copy as its own block.
+      */}
       <Shell>
-        <section className="flex min-h-[40rem] flex-col pt-16 pb-14 md:min-h-[46rem] md:pt-28 md:pb-20">
-          <p className="eyebrow">
-            {t.home.heroLead} · {person.location[locale]}
-          </p>
-          <h1 className="mt-6 max-w-[7.5em] text-hero">{headline[locale]}</h1>
-          <p className="mt-8 max-w-[34em] text-lead text-muted">{tagline[locale]}</p>
+        <section className="relative flex min-h-[40rem] flex-col pt-16 pb-14 md:min-h-[46rem] md:pt-28 md:pb-20">
+          <figure
+            className="order-last -mx-gutter mt-10 h-72 md:absolute md:inset-y-0 md:right-[calc(-1*var(--gutter))] md:mx-0 md:mt-0 md:h-auto md:w-[68%] md:[mask-image:linear-gradient(to_right,transparent_8%,black_48%)]"
+          >
+            <DitherField />
+            <figcaption className="eyebrow absolute right-gutter bottom-4 hidden md:block">
+              fig. 0 — ordered dither · bayer 8×8
+            </figcaption>
+          </figure>
+          <div className="relative">
+            <p className="eyebrow">
+              {t.home.heroLead} · {person.location[locale]}
+            </p>
+            <h1 className="mt-6 max-w-[8.5em] text-hero">{headline[locale]}</h1>
+            <p className="mt-8 max-w-[30em] text-lead text-muted">{tagline[locale]}</p>
+          </div>
         </section>
       </Shell>
 
@@ -55,7 +72,19 @@ export function HomeView({ locale }: { locale: Locale }) {
           <p className="max-w-[46ch] text-sm text-muted">{t.home.liveWorkNote}</p>
           <ul className="mt-7 grid gap-px border border-line bg-line sm:grid-cols-3">
             {live.map((project) => (
-              <li key={project.slug} className="flex flex-col gap-2 bg-bg p-5">
+              <li key={project.slug} className="group flex flex-col gap-2 bg-bg p-5">
+                {project.image ? (
+                  <Link
+                    href={localePath(locale, `projects/${project.slug}`)}
+                    className="mb-3 block focus-visible:outline-offset-2"
+                  >
+                    <DitherImage
+                      src={project.image}
+                      alt={`${project.title} — ${project.tagline}`}
+                      sizes="(min-width: 640px) 30vw, 100vw"
+                    />
+                  </Link>
+                ) : null}
                 <h3 className="font-display text-h3">{project.title}</h3>
                 <p className="grow text-sm text-muted">{project.tagline}</p>
                 <p className="pt-1">

@@ -183,6 +183,11 @@ export type ProjectMeta = {
   live: string | null;
   github: string | null;
   featured: boolean;
+  /**
+   * Screenshot under /public, 16:10. Shown dithered in listings and in colour
+   * on hover. Omitted where there is nothing honest to show (no UI, no access).
+   */
+  image?: string;
 };
 
 /** Canonical project registry. MDX frontmatter is validated against this. */
@@ -194,6 +199,7 @@ export const projects: ProjectMeta[] = [
     live: 'https://auraly-ai.com',
     github: null,
     featured: true,
+    image: '/work/auraly-ai.webp',
   },
   {
     slug: 'maisonmeda',
@@ -202,6 +208,7 @@ export const projects: ProjectMeta[] = [
     live: 'https://maisonmeda.com',
     github: null,
     featured: true,
+    image: '/work/maisonmeda.webp',
   },
   {
     slug: 'union-management-platform',
@@ -210,6 +217,7 @@ export const projects: ProjectMeta[] = [
     live: null,
     github: null,
     featured: true,
+    image: '/work/union-management-platform.webp',
   },
   {
     slug: 'letter-to-stars',
@@ -218,6 +226,7 @@ export const projects: ProjectMeta[] = [
     live: 'https://lettertostars.mustafaerhanportakal.com',
     github: null,
     featured: false,
+    image: '/work/letter-to-stars.webp',
   },
   {
     slug: 'moodweave',
@@ -226,6 +235,7 @@ export const projects: ProjectMeta[] = [
     live: null,
     github: 'https://github.com/MustafaEP/moodweave',
     featured: false,
+    image: '/work/moodweave.webp',
   },
   {
     slug: 'wchatapi',

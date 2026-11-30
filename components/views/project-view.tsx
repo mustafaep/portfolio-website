@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { DitherImage } from '@/components/dither-image';
 import { JsonLd } from '@/components/json-ld';
 import { Mdx } from '@/components/mdx';
 import { FactList, OutLink, Shell, TechStack } from '@/components/primitives';
@@ -47,6 +48,16 @@ export function ProjectView({ project, locale }: { project: ProjectDoc; locale: 
             {/* First sentence is written to stand alone when quoted. */}
             <p className="mt-6 max-w-[58ch] text-lead text-muted">{project.summary}</p>
           </header>
+
+          {project.image ? (
+            <div className="group mt-12 max-w-[56rem]">
+              <DitherImage
+                src={project.image}
+                alt={`${project.title} — ${project.tagline}`}
+                sizes="(min-width: 960px) 56rem, 100vw"
+              />
+            </div>
+          ) : null}
 
           <div className="mt-12 grid gap-10 lg:grid-cols-[1fr_minmax(0,20rem)] lg:gap-16">
             <div className="order-2 lg:order-1">

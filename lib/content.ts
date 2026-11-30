@@ -29,6 +29,7 @@ export type ProjectDoc = ProjectFrontmatter & {
   github: string | null;
   featured: boolean;
   rank: number;
+  image: string | null;
   updated: string;
 };
 
@@ -120,6 +121,7 @@ export function getProject(slug: string, locale: Locale): ProjectDoc | null {
     github: registry.github,
     featured: registry.featured,
     rank: registry.rank,
+    image: registry.image ?? null,
     updated: CONTENT_UPDATED,
   };
 }

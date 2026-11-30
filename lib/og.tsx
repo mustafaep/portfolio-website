@@ -8,7 +8,7 @@ export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = 'image/png';
 
 const fontDir = path.join(process.cwd(), 'assets', 'fonts');
-const serif = fs.readFileSync(path.join(fontDir, 'InstrumentSerif-Regular.ttf'));
+const display = fs.readFileSync(path.join(fontDir, 'Geist-Medium.ttf'));
 const mono = fs.readFileSync(path.join(fontDir, 'JetBrainsMono-Regular.ttf'));
 
 /** Light theme values, kept in sync with :root in app/globals.css. */
@@ -18,7 +18,7 @@ const paper = '#f5f3f0';
 const accent = '#0d9f5f';
 
 /**
- * Shared Open Graph card. Uses the same serif and mono the site uses, so a
+ * Shared Open Graph card. Uses the same grotesk and mono the site uses, so a
  * shared link looks like it came from this site rather than from a template.
  */
 export function renderOgImage({
@@ -61,10 +61,10 @@ export function renderOgImage({
         <div
           style={{
             display: 'flex',
-            fontFamily: 'Instrument Serif',
-            fontSize: title.length > 48 ? 76 : 96,
-            lineHeight: 1.05,
-            letterSpacing: '-0.02em',
+            fontFamily: 'Geist',
+            fontSize: title.length > 48 ? 72 : 92,
+            lineHeight: 1,
+            letterSpacing: '-0.04em',
             color: ink,
             maxWidth: 980,
           }}
@@ -90,7 +90,7 @@ export function renderOgImage({
     {
       ...OG_SIZE,
       fonts: [
-        { name: 'Instrument Serif', data: serif, style: 'normal', weight: 400 },
+        { name: 'Geist', data: display, style: 'normal', weight: 500 },
         { name: 'JetBrains Mono', data: mono, style: 'normal', weight: 400 },
       ],
     },

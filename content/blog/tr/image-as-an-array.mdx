@@ -1,0 +1,189 @@
+---
+title: Görüntü Bir Dizidir
+summary: "Dijital bir görüntü, 0 ile 255 arası sayılar tutan (yükseklik, genişlik, kanal) biçiminde bir NumPy dizisidir. Shape'i okumak, dizinin neden salt okunur geldiği, kanalın ne olduğu ve aynı kanalın renk haritasına göre neden mor, gri ya da çizgili göründüğü."
+date: '2026-11-30'
+series: Görüntü İşleme
+seriesOrder: 1
+tags:
+  - görüntü işleme
+  - numpy
+  - python
+---
+
+Bu yazı, görüntü işleme çalışma planımın ilk haftası için bir **çalışma
+dosyası**. Jose Portilla'nın *Python for Computer Vision with OpenCV and Deep
+Learning* kursunun NumPy ve görüntü temelleri bölümünden aldığım notlardan, yapay
+zekâ yardımıyla derlenip düzenlendi. Ortadaki görüntü kanal kanal ayrılabiliyor —
+bölümün iddiası, "bir kanalı göstermek"in veriyle değil gösterimle ilgili bir
+karar olduğu; bunu görmenin tek yolu da imlecin altındaki sayılar yerinde
+dururken gösterimi değiştirmek.
+
+## Görüntü nedir
+
+Dijital bir görüntü piksellerden oluşan bir ızgaradır ve her piksel bir sayı
+(gri tonlama) ya da küçük bir sayı grubudur (renkli). Python'da bu ızgara bir
+NumPy dizisidir; görüntüye yapılan her şey dizi aritmetiğidir.
+
+```python
+from PIL import Image
+import numpy as np
+
+pic = Image.open('puppy.jpg')   # PIL görüntü nesnesi, dizi değil
+pic_arr = np.asarray(pic)       # numpy.ndarray
+pic_arr.shape                   # (1300, 1950, 3)
+pic_arr.dtype                   # uint8
+```
+
+## Shape'i okumak
+
+`(1300, 1950, 3)` demek **(yükseklik, genişlik, kanal)** demek — her zaman önce
+satırlar.
+
+<FactList items={[
+  { term: "1300 satır", value: "Görüntü 1300 piksel yüksekliğinde." },
+  { term: "1950 sütun", value: "Görüntü 1950 piksel genişliğinde." },
+  { term: "3 kanal", value: "Kırmızı, yeşil ve mavi; PIL ve matplotlib'de bu sırayla." },
+  { term: "Toplam değer", value: "1300 × 1950 × 3 ≈ 7,6 milyon sayı." },
+]} />
+
+Önce satır demek, bir pikselin `img[x, y]` ile değil `img[y, x]` ile okunması
+demek. En sık yapılan "eksenleri ters çevirme" hatası budur ve doğrudan
+shape'ten gelir.
+
+## uint8: neden 0–255
+
+dtype `uint8`, yani işaretsiz 8 bitlik tam sayı; her değer **0 ile 255**
+arasında. 0 o kanalda hiç yoğunluk yok, 255 tam yoğunluk demek. Bir fotoğrafın
+bütün aralığı kullanması gerekmez: kurstaki köpek fotoğrafı en fazla 216'ya
+çıkıyor, bu yüzden epey karanlık görünüyor.
+
+## Dizi salt okunur
+
+```python
+pic_arr.flags.writeable   # False
+pic_arr[0, 0, 0] = 1      # ValueError: assignment destination is read-only
+```
+
+`np.asarray()` mümkünse kopyalamaz ve belleği PIL görüntüsüyle paylaşır; NumPy da
+bu yüzden sonucu salt okunur işaretler. `np.array()` her zaman yeni ve yazılabilir
+bir dizi oluşturur. Buradan çıkan alışkanlık, bir kopya üzerinde çalışmak:
+
+```python
+pic_red = pic_arr.copy()
+```
+
+Aynı kural dilimlemede de karşına çıkar: bir dilim bir **görünüm**dür (view),
+onu değiştirmek aslını da değiştirir. Düzenlemeden önce her zaman `.copy()`.
+
+## Üç kanal
+
+Renkli bir görüntü her ana renk için bir tane olmak üzere üç gri katman tutar;
+her pikselin rengi bu üç değerin karışımıdır.
+
+<FactList items={[
+  { term: "img[:,:,0]", value: "PIL ve matplotlib'de kırmızı." },
+  { term: "img[:,:,1]", value: "Yeşil." },
+  { term: "img[:,:,2]", value: "Mavi. OpenCV görüntüyü BGR okur, orada 0. indeks mavidir — cv2.cvtColor(img, cv2.COLOR_BGR2RGB) sırayı düzeltir." },
+]} />
+
+Aşağıdaki görüntü fotoğraf değil, üretildi ve içindeki her bölge tek bir noktayı
+göstermek için orada. Kanallar arasında geçiş yap ve turuncu diske bak: R'de
+parlak, B'de neredeyse siyah. Beyaz kare üç kanalda da parlak kalıyor. Sonra tek
+bir kanal seç ve yalnızca renk haritasını değiştir.
+
+<ImageArrayLab lang="tr" />
+
+Kanalların söyledikleri, notlarımda köpek fotoğrafını okuduğum gibi:
+
+- **Turuncu**, yüksek kırmızı ve düşük mavi demek — disk R'de neredeyse beyaz,
+  B'de neredeyse siyah.
+- **Beyaz**, üç kanalda birden yüksek.
+- **Koyu yeşil zemin** her yerde düşük, yalnızca G'de biraz daha parlak.
+- **Mavi üçgen**, B'de yaşayan tek şekil.
+
+## Bir kanalı göstermenin iki yolu
+
+Bir kanalı ayırmak için ya 2B dilimi alırsın ya da diziyi 3B tutup diğer iki
+kanalı sıfırlarsın:
+
+```python
+plt.imshow(img[:, :, 0], cmap='gray')   # 2B dilim, parlaklık olarak
+
+pic_red = img.copy()
+pic_red[:, :, 1] = 0                    # yeşili kaldır
+pic_red[:, :, 2] = 0                    # maviyi kaldır
+plt.imshow(pic_red)                     # 3B dizi, kırmızı tonlar olarak
+
+pic_blue = img.copy()
+pic_blue[:, :, :2] = 0                  # kırmızı ve yeşili tek dilimle kaldır
+```
+
+<FactList items={[
+  { term: "2B dilim + cmap='gray'", value: "Shape (H, W). Parlaklık olarak gösterilir. Bir rengin ne kadar güçlü olduğunu karşılaştırmak için en iyisi." },
+  { term: "Diğer kanalları sıfırla", value: "Shape (H, W, 3). Rengin kendisi olarak gösterilir. Sezgisel bir \"sadece kırmızı\" görünümü için en iyisi." },
+]} />
+
+## Renk haritaları
+
+Renk haritası (colormap), **piksel başına tek bir sayıyı** ekranda bir renge
+çevirir. matplotlib'e 2B bir dizi verildiğinde buna ihtiyaç duyar; 3 kanallı bir
+dizi kullanmaz, çünkü renkleri zaten içindedir. Yukarıdaki ilk satırdaki dilimin
+`cmap='gray'` verilmezse mor ve sarı çıkmasının nedeni bu: varsayılan viridis.
+
+<FactList items={[
+  { term: "viridis (varsayılan)", value: "Algısal olarak düzgün ve sıralı: değerdeki eşit adımlar renkte de eşit adım gibi görünür; renk körü okurlar ve gri baskı için de okunaklı kalır. Gerçek bir fotoğrafta yapay durur." },
+  { term: "gray", value: "Görüntü yoğunluğu için doğal — parlaklık değerin kendisi. Küçük farkları görmek zorlaşır." },
+  { term: "jet", value: "Bir gökkuşağı ve algısal olarak düzgün değil. Yüksek kontrastlı ve çarpıcı ama sahte kenarlar çizer: sarı ve camgöbeği bantları, değerin düzgünce değiştiği yerlerde sınır gibi görünür." },
+]} />
+
+Yukarıdaki görüntünün altındaki rampa bunun testi. Gray'de düzgün bir geçiş;
+jet'te veride olmayan bantlara bölünüyor.
+
+Buradan çıkan pratik kural:
+
+- Gerçek görüntü kanalları → `cmap='gray'`.
+- Veri ve ısı haritaları — derinlik haritası, hata haritası → viridis ya da
+  algısal olarak düzgün başka bir harita.
+- Gözle ölçmek istediğin hiçbir şey → jet değil.
+
+## Kendini sına
+
+<Exercises>
+
+<Exercise n="1" question="Bir görüntünün shape'i (480, 640, 3). Genişliği kaç, ve soldan 10. sütun, yukarıdan 20. satırdaki pikselin yeşil değerini nasıl okursun?">
+
+Görüntü **640 piksel genişliğinde** ve 480 piksel yüksekliğinde — shape önce
+satırları verir.
+
+Piksel `img[20, 10, 1]`: önce satır (y), sonra sütun (x), sonra kanal indeksi;
+RGB sırasında yeşil 1. indeks.
+
+</Exercise>
+
+<Exercise n="2" question="np.asarray(pic) neden salt okunur geliyor da np.array(pic) yazılabilir?">
+
+`asarray` mümkünse kopyalamaz ve belleği PIL görüntüsüyle paylaşır; NumPy bu
+belleği korumak için diziyi salt okunur işaretler. `array` her zaman belleğinin
+sahibi olan yeni bir dizi oluşturur, bu yüzden yazılabilir. Her iki durumda da
+düzenlemeden önce `.copy()` güvenli alışkanlıktır.
+
+</Exercise>
+
+<Exercise n="3" question="plt.imshow(img[:,:,0]) kırmızı kanalı mordan sarıya bir görüntü olarak gösteriyor. Ne oldu, çözüm ne?">
+
+Dilim 2B olduğu için matplotlib bir renk haritası uyguladı — varsayılanı olan
+viridis'i. Veri doğru; yalnızca gösterim yanıltıcı. Kanalı parlaklık olarak
+görmek için `cmap='gray'` ver.
+
+</Exercise>
+
+<Exercise n="4" question="Düzgün bir derinlik haritası jet ile gösterildiğinde keskin sınırları varmış gibi görünüyor. Bu sınırlar gerçek mi?">
+
+Büyük ihtimalle hayır. jet algısal olarak düzgün değil: parlak sarı ve camgöbeği
+bantları, değerlerin düzgünce değiştiği yerlerde bile kenar gibi okunur. Haritayı
+viridis ya da gray ile yeniden göster — kaybolan bir kenar hiçbir zaman veride
+değildi.
+
+</Exercise>
+
+</Exercises>

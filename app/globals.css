@@ -27,7 +27,7 @@
   --c-accent-ink: oklch(0.5 0.14 156);
   --c-selection: oklch(0.619 0.147 156.1 / 0.22);
 
-  --step-hero: clamp(3rem, 8.5vw, 7rem);
+  --step-hero: clamp(2.75rem, 7vw, 6rem);
   --step-h2: clamp(2rem, 4.2vw, 3.25rem);
   --step-h3: clamp(1.3rem, 2.1vw, 1.75rem);
   --step-lead: clamp(1.125rem, 1.6vw, 1.4rem);
@@ -87,7 +87,7 @@
   --color-accent-ink: var(--c-accent-ink);
   --color-track: var(--c-track);
 
-  --font-display: var(--font-instrument-serif), Georgia, 'Times New Roman', serif;
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, 'SF Mono', monospace;
 
@@ -134,14 +134,16 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    font-weight: 400;
-    line-height: 1.02;
-    letter-spacing: -0.018em;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
 
   h1 {
     font-size: var(--step-hero);
+    line-height: 0.94;
+    letter-spacing: -0.045em;
   }
 
   h2 {

@@ -1,4 +1,4 @@
-import { Instrument_Serif, Inter, JetBrains_Mono } from 'next/font/google';
+import { Geist, Inter, JetBrains_Mono } from 'next/font/google';
 
 /**
  * All three families are self-hosted by next/font at build time — the browser
@@ -12,11 +12,13 @@ import { Instrument_Serif, Inter, JetBrains_Mono } from 'next/font/google';
  * substituted font and the headline comes out visibly mixed. The browser only
  * fetches the latin-ext file when a page actually uses those characters.
  */
-export const instrumentSerif = Instrument_Serif({
+/**
+ * Display face: a tight grotesk. Headings carry weight 500 with negative
+ * tracking (see globals.css); the variable font covers both without extra files.
+ */
+export const geist = Geist({
   subsets: ['latin', 'latin-ext'],
-  weight: '400',
-  style: ['normal', 'italic'],
-  variable: '--font-instrument-serif',
+  variable: '--font-geist',
   display: 'swap',
 });
 
@@ -33,4 +35,4 @@ export const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-export const fontVariables = `${instrumentSerif.variable} ${inter.variable} ${jetbrainsMono.variable}`;
+export const fontVariables = `${geist.variable} ${inter.variable} ${jetbrainsMono.variable}`;

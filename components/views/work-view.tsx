@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { DitherImage } from '@/components/dither-image';
 import { JsonLd } from '@/components/json-ld';
 import { OutLink, Row, Shell } from '@/components/primitives';
 import { Reveal } from '@/components/reveal';
@@ -38,7 +39,7 @@ export function WorkView({ locale }: { locale: Locale }) {
             {featured.map((project, index) => (
               <li key={project.slug} className="border-b border-line last:border-b-0">
                 <Reveal>
-                  <article className="grid gap-x-8 gap-y-4 py-9 md:grid-cols-[auto_1fr]">
+                  <article className="group grid gap-x-8 gap-y-4 py-9 md:grid-cols-[auto_1fr_minmax(0,20rem)]">
                     <p className="font-mono text-xs text-muted">
                       {String(index + 1).padStart(2, '0')}
                     </p>
@@ -69,6 +70,20 @@ export function WorkView({ locale }: { locale: Locale }) {
                         )}
                       </p>
                     </div>
+                    {project.image ? (
+                      <Link
+                        href={localePath(locale, `projects/${project.slug}`)}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className="block md:col-start-3 md:row-start-1"
+                      >
+                        <DitherImage
+                          src={project.image}
+                          alt=""
+                          sizes="(min-width: 768px) 20rem, 100vw"
+                        />
+                      </Link>
+                    ) : null}
                   </article>
                 </Reveal>
               </li>
@@ -79,7 +94,17 @@ export function WorkView({ locale }: { locale: Locale }) {
         <Row label={t.work.other} as="section">
           <ul className="grid gap-px border border-line bg-line sm:grid-cols-2">
             {others.map((project) => (
-              <li key={project.slug} className="flex flex-col gap-3 bg-bg p-6">
+              <li key={project.slug} className="group flex flex-col gap-3 bg-bg p-6">
+                {project.image ? (
+                  <Link
+                    href={localePath(locale, `projects/${project.slug}`)}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className="mb-2 block"
+                  >
+                    <DitherImage src={project.image} alt="" sizes="(min-width: 640px) 40vw, 100vw" />
+                  </Link>
+                ) : null}
                 <h3 className="font-display text-h3">
                   <Link
                     href={localePath(locale, `projects/${project.slug}`)}

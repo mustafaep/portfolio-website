@@ -15,6 +15,7 @@ import {
   ListAdtFigure,
   SearchFigure,
 } from '@/components/linked-list/figures';
+import { ImageArrayLab } from '@/components/image/array-lab';
 import { LinkedListLab } from '@/components/linked-list/list-lab';
 import { FactList } from '@/components/primitives';
 import { ArrayVsListTable, SearchOutcomesTable } from '@/components/linked-list/tables';
@@ -84,6 +85,7 @@ const components = {
   GrowthNumbersTable,
   HalfSquareFigure,
   HeadNodeFigure,
+  ImageArrayLab,
   LinkedListLab,
   ListAdtFigure,
   ParenMatchFigure,

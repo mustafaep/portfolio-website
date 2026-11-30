@@ -1,0 +1,186 @@
+---
+title: An Image Is an Array
+summary: 'A digital image is a NumPy array of shape (height, width, channels) holding numbers from 0 to 255. Reading the shape, why the array comes back read-only, what a channel is, and why the same channel looks purple, gray or striped depending on the colormap.'
+date: '2026-11-30'
+series: Image Processing
+seriesOrder: 1
+tags:
+  - image processing
+  - numpy
+  - python
+---
+
+This post is a **study file** for the first week of my image processing study
+plan. It was compiled and edited with AI from my own notes on the NumPy and image
+basics section of Jose Portilla's *Python for Computer Vision with OpenCV and Deep
+Learning*. The image in the middle can be taken apart channel by channel — the
+section's claim is that "showing a channel" is a decision about display rather
+than about data, and the only way to see that is to change the display while the
+numbers under the cursor stay put.
+
+## What an image is
+
+A digital image is a grid of pixels, and every pixel is a number (grayscale) or a
+small group of numbers (colour). In Python that grid is a NumPy array, so
+everything done to an image is array arithmetic.
+
+```python
+from PIL import Image
+import numpy as np
+
+pic = Image.open('puppy.jpg')   # a PIL image object, not an array
+pic_arr = np.asarray(pic)       # numpy.ndarray
+pic_arr.shape                   # (1300, 1950, 3)
+pic_arr.dtype                   # uint8
+```
+
+## Reading the shape
+
+`(1300, 1950, 3)` is **(height, width, channels)** — rows first, always.
+
+<FactList items={[
+  { term: "1300 rows", value: "The image is 1300 pixels tall." },
+  { term: "1950 columns", value: "The image is 1950 pixels wide." },
+  { term: "3 channels", value: "Red, green and blue, in that order in PIL and matplotlib." },
+  { term: "Total values", value: "1300 × 1950 × 3 ≈ 7.6 million numbers." },
+]} />
+
+Rows first means a pixel is addressed as `img[y, x]`, not `img[x, y]`. It is the
+single most common off-by-a-transpose mistake, and it comes straight from the
+shape.
+
+## uint8: why 0 to 255
+
+The dtype is `uint8`, an unsigned 8-bit integer, so every value sits between
+**0 and 255**. 0 is no intensity in that channel and 255 is full intensity. A
+photo does not have to use the whole range: the puppy picture from the course
+only reaches 216, which is why it looks fairly dark.
+
+## The array is read-only
+
+```python
+pic_arr.flags.writeable   # False
+pic_arr[0, 0, 0] = 1      # ValueError: assignment destination is read-only
+```
+
+`np.asarray()` avoids a copy when it can and shares memory with the PIL image, so
+NumPy marks the result read-only. `np.array()` always makes a new, writable
+array. The habit that follows is to work on a copy:
+
+```python
+pic_red = pic_arr.copy()
+```
+
+The same rule shows up again with slicing: a slice is a **view**, so changing it
+changes the original. `.copy()` before editing, every time.
+
+## Three channels
+
+A colour image stores three grayscale layers, one per primary colour, and each
+pixel's colour is the mix of its three values.
+
+<FactList items={[
+  { term: "img[:,:,0]", value: "Red in PIL and matplotlib." },
+  { term: "img[:,:,1]", value: "Green." },
+  { term: "img[:,:,2]", value: "Blue. OpenCV reads images as BGR, so there index 0 is blue — cv2.cvtColor(img, cv2.COLOR_BGR2RGB) fixes the order." },
+]} />
+
+The image below is generated rather than photographed, and every region in it is
+there to make one point. Switch between the channels and watch the orange disc:
+bright in R, nearly black in B. The white patch stays bright in all three. Then
+pick a single channel and change only the colormap.
+
+<ImageArrayLab lang="en" />
+
+What the channels say, read the way my notes read the puppy photo:
+
+- **Orange** is high red and low blue — the disc is almost white in R and almost
+  black in B.
+- **White** is high in all three channels at once.
+- **The dark green field** is low everywhere and only slightly brighter in G.
+- **The blue triangle** is the one shape that lives in B.
+
+## Two ways to show one channel
+
+To isolate a channel you either take the 2D slice, or keep the array 3D and set
+the other two channels to zero:
+
+```python
+plt.imshow(img[:, :, 0], cmap='gray')   # a 2D slice, shown as brightness
+
+pic_red = img.copy()
+pic_red[:, :, 1] = 0                    # remove green
+pic_red[:, :, 2] = 0                    # remove blue
+plt.imshow(pic_red)                     # a 3D array, shown as red tones
+
+pic_blue = img.copy()
+pic_blue[:, :, :2] = 0                  # remove red and green in one slice
+```
+
+<FactList items={[
+  { term: "2D slice + cmap='gray'", value: "Shape (H, W). Shown as brightness. Best for comparing how strong a colour is." },
+  { term: "Zero the other channels", value: "Shape (H, W, 3). Shown as the colour itself. Best for an intuitive \"only red\" look." },
+]} />
+
+## Colormaps
+
+A colormap turns **one number per pixel** into a colour on screen. matplotlib needs
+one whenever it is given a 2D array; a 3-channel array does not use one, because
+its colours are already there. That is why the slice in the first line above comes
+out purple and yellow unless `cmap='gray'` is passed: the default is viridis.
+
+<FactList items={[
+  { term: "viridis (default)", value: "Perceptually uniform and sequential: equal steps in value look like equal steps in colour, and it stays readable for colour-blind readers and in grayscale print. It looks fake on a real photo." },
+  { term: "gray", value: "Natural for image intensity — brightness is the value. Small differences are harder to see." },
+  { term: "jet", value: "A rainbow, and not perceptually uniform. High contrast and dramatic, but it draws false edges: its yellow and cyan bands look like borders where the values change smoothly." },
+]} />
+
+The ramp along the bottom of the image above is the test. In gray it is a smooth
+fade; in jet it breaks into bands that are not in the data.
+
+The rule of thumb that falls out:
+
+- Real image channels → `cmap='gray'`.
+- Data and heatmaps — a depth map, an error map → viridis or another perceptually
+  uniform map.
+- Nothing you want to measure by eye → not jet.
+
+## Check yourself
+
+<Exercises>
+
+<Exercise n="1" question="An image has shape (480, 640, 3). How wide is it, and how do you read the green value of the pixel 10 columns from the left and 20 rows from the top?">
+
+It is **640 pixels wide** and 480 tall — the shape is rows first.
+
+The pixel is `img[20, 10, 1]`: row (y) first, then column (x), then the channel
+index, and green is index 1 in RGB order.
+
+</Exercise>
+
+<Exercise n="2" question="Why does np.asarray(pic) come back read-only while np.array(pic) is writable?">
+
+`asarray` avoids copying when it can and shares memory with the PIL image, so
+NumPy protects that memory by marking the array read-only. `array` always makes a
+new array that owns its memory, so it is writable. Either way, `.copy()` before
+editing is the safe habit.
+
+</Exercise>
+
+<Exercise n="3" question="plt.imshow(img[:,:,0]) shows a purple-to-yellow picture of a red channel. What happened, and what is the fix?">
+
+The slice is 2D, so matplotlib applied a colormap — its default, viridis. The data
+is fine; only the display is misleading. Pass `cmap='gray'` to see the channel as
+brightness.
+
+</Exercise>
+
+<Exercise n="4" question="A smooth depth map is shown with jet and seems to have sharp borders. Are they real?">
+
+Probably not. jet is not perceptually uniform: its bright yellow and cyan bands
+read as edges even where the values change smoothly. Show it again with viridis
+or gray — an edge that disappears was never in the data.
+
+</Exercise>
+
+</Exercises>

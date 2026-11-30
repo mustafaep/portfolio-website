@@ -53,8 +53,8 @@ shape.
 
 The dtype is `uint8`, an unsigned 8-bit integer, so every value sits between
 **0 and 255**. 0 is no intensity in that channel and 255 is full intensity. A
-photo does not have to use the whole range: the puppy picture from the course
-only reaches 216, which is why it looks fairly dark.
+photo does not have to use the whole range: the puppy picture from the course —
+the one in the lab below — only reaches 216, which is why it looks fairly dark.
 
 ## The array is read-only
 
@@ -85,20 +85,23 @@ pixel's colour is the mix of its three values.
   { term: "img[:,:,2]", value: "Blue. OpenCV reads images as BGR, so there index 0 is blue — cv2.cvtColor(img, cv2.COLOR_BGR2RGB) fixes the order." },
 ]} />
 
-The image below is generated rather than photographed, and every region in it is
-there to make one point. Switch between the channels and watch the orange disc:
-bright in R, nearly black in B. The white patch stays bright in all three. Then
-pick a single channel and change only the colormap.
+Below is the course's `00-puppy.jpg`, loaded at its full 1950 × 1300 so every
+reading matches the notebook. Switch between the channels and watch the ears:
+bright in R, nearly black in B. Then pick a single channel and change only the
+colormap — the numbers under the cursor do not move.
 
-<ImageArrayLab lang="en" />
+<ImageArrayLab lang="en" src="/blog/image-as-an-array/00-puppy.jpg" />
 
-What the channels say, read the way my notes read the puppy photo:
+What the channels say about this photo:
 
-- **Orange** is high red and low blue — the disc is almost white in R and almost
-  black in B.
-- **White** is high in all three channels at once.
-- **The dark green field** is low everywhere and only slightly brighter in G.
-- **The blue triangle** is the one shape that lives in B.
+- **The orange ears** are very bright in the red channel and almost black in the
+  blue one → orange is high red, low blue.
+- **The white patch** on the forehead is bright in all three channels → white is
+  high R, G and B.
+- **The background** is dark everywhere and slightly brighter in green → a dark
+  green background.
+- **The averages** are R ≈ 57, G ≈ 52, B ≈ 44 → overall a warm, reddish and dark
+  image.
 
 ## Two ways to show one channel
 
@@ -135,8 +138,8 @@ out purple and yellow unless `cmap='gray'` is passed: the default is viridis.
   { term: "jet", value: "A rainbow, and not perceptually uniform. High contrast and dramatic, but it draws false edges: its yellow and cyan bands look like borders where the values change smoothly." },
 ]} />
 
-The ramp along the bottom of the image above is the test. In gray it is a smooth
-fade; in jet it breaks into bands that are not in the data.
+The puppy's face in the lab above is the test. In gray the fur brightens
+smoothly; in jet it breaks into yellow and cyan bands that are not in the data.
 
 The rule of thumb that falls out:
 

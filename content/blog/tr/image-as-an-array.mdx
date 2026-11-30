@@ -54,8 +54,8 @@ shape'ten gelir.
 
 dtype `uint8`, yani işaretsiz 8 bitlik tam sayı; her değer **0 ile 255**
 arasında. 0 o kanalda hiç yoğunluk yok, 255 tam yoğunluk demek. Bir fotoğrafın
-bütün aralığı kullanması gerekmez: kurstaki köpek fotoğrafı en fazla 216'ya
-çıkıyor, bu yüzden epey karanlık görünüyor.
+bütün aralığı kullanması gerekmez: kurstaki köpek fotoğrafı — aşağıdaki lab'daki
+— en fazla 216'ya çıkıyor, bu yüzden epey karanlık görünüyor.
 
 ## Dizi salt okunur
 
@@ -86,20 +86,22 @@ her pikselin rengi bu üç değerin karışımıdır.
   { term: "img[:,:,2]", value: "Mavi. OpenCV görüntüyü BGR okur, orada 0. indeks mavidir — cv2.cvtColor(img, cv2.COLOR_BGR2RGB) sırayı düzeltir." },
 ]} />
 
-Aşağıdaki görüntü fotoğraf değil, üretildi ve içindeki her bölge tek bir noktayı
-göstermek için orada. Kanallar arasında geçiş yap ve turuncu diske bak: R'de
-parlak, B'de neredeyse siyah. Beyaz kare üç kanalda da parlak kalıyor. Sonra tek
-bir kanal seç ve yalnızca renk haritasını değiştir.
+Aşağıda kursun `00-puppy.jpg` dosyası var; tam boyutuyla, 1950 × 1300 olarak
+yüklendi, böylece her okuma notebook'takiyle aynı çıkıyor. Kanallar arasında
+geçiş yap ve kulaklara bak: R'de parlak, B'de neredeyse siyah. Sonra tek bir kanal
+seç ve yalnızca renk haritasını değiştir — imlecin altındaki sayılar yerinden
+oynamıyor.
 
-<ImageArrayLab lang="tr" />
+<ImageArrayLab lang="tr" src="/blog/image-as-an-array/00-puppy.jpg" />
 
-Kanalların söyledikleri, notlarımda köpek fotoğrafını okuduğum gibi:
+Kanalların bu fotoğraf hakkında söyledikleri:
 
-- **Turuncu**, yüksek kırmızı ve düşük mavi demek — disk R'de neredeyse beyaz,
-  B'de neredeyse siyah.
-- **Beyaz**, üç kanalda birden yüksek.
-- **Koyu yeşil zemin** her yerde düşük, yalnızca G'de biraz daha parlak.
-- **Mavi üçgen**, B'de yaşayan tek şekil.
+- **Turuncu kulaklar** kırmızı kanalda çok parlak, mavi kanalda neredeyse siyah →
+  turuncu, yüksek kırmızı ve düşük mavi demek.
+- **Alındaki beyaz leke** üç kanalda da parlak → beyaz, yüksek R, G ve B demek.
+- **Arka plan** her yerde koyu, yeşilde biraz daha parlak → koyu yeşil bir zemin.
+- **Ortalamalar** R ≈ 57, G ≈ 52, B ≈ 44 → genel olarak sıcak (kırmızımsı) ve
+  karanlık bir görüntü.
 
 ## Bir kanalı göstermenin iki yolu
 
@@ -136,8 +138,8 @@ dizi kullanmaz, çünkü renkleri zaten içindedir. Yukarıdaki ilk satırdaki d
   { term: "jet", value: "Bir gökkuşağı ve algısal olarak düzgün değil. Yüksek kontrastlı ve çarpıcı ama sahte kenarlar çizer: sarı ve camgöbeği bantları, değerin düzgünce değiştiği yerlerde sınır gibi görünür." },
 ]} />
 
-Yukarıdaki görüntünün altındaki rampa bunun testi. Gray'de düzgün bir geçiş;
-jet'te veride olmayan bantlara bölünüyor.
+Yukarıdaki lab'da köpeğin yüzü bunun testi. Gray'de tüyler düzgünce aydınlanıyor;
+jet'te veride olmayan sarı ve camgöbeği bantlara bölünüyor.
 
 Buradan çıkan pratik kural:
 

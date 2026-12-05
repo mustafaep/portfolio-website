@@ -1,0 +1,187 @@
+---
+title: 'Görüntünün Üzerine Çizmek'
+summary: "OpenCV'nin çizim fonksiyonları doğrudan dizinin içine boyar. Noktalar (x, y), dizi ise [y, x] ile okunur; negatif kalınlık doldurur, kalınlık kenara ortalanır ve aynı renk demeti bir gösterimde kırmızı, diğerinde mavidir."
+date: '2026-12-04'
+series: Görüntü İşleme
+seriesOrder: 3
+tags:
+  - görüntü işleme
+  - opencv
+  - python
+---
+
+Bu yazı, Jose Portilla'nın *Python for Computer Vision with OpenCV and Deep
+Learning* kursundaki görüntü temelleri bölümünün çizim kısmı için bir **çalışma
+dosyası**. Kendi notlarımdan, notebook'larımdan ve bölüm sonu ödevinden, yapay
+zekâ yardımıyla derlenip düzenlendi. Çizim kolay bölüm gibi görünüyor ve çoğunlukla
+öyle; takıldığım iki şey, kalın bir çizginin gerçekte nereye düştüğü ve bir
+demetin hangi renk çıktığı oldu.
+
+## Boş bir tuval
+
+```python
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+blank_image = np.zeros(shape=(512, 512, 3), dtype=np.int16)
+blank_image.shape    # (512, 512, 3)
+```
+
+Üç kanallı `np.zeros` siyah, renkli bir görüntüdür. Ardından her çizim fonksiyonu
+**yerinde** (in place) çalışır: verdiğin diziyi değiştirir ve onu döndürür de.
+[Önceki yazıdaki](/tr/blog/opencv-bgr-resize-flip) imread'in yazılabilir dizi
+döndürmesi bu yüzden önemli — aşağıdaki ödevin her seferinde bir `.copy()`
+üzerine çizmesinin nedeni de bu: özgün görüntü bir sonraki görev için temiz
+kalsın.
+
+## Fonksiyonlar
+
+<FactList items={[
+  { term: "cv2.rectangle(img, pt1, pt2, color, thickness)", value: "pt1 sol üst köşe, pt2 sağ alt köşe." },
+  { term: "cv2.circle(img, center, radius, color, thickness)", value: "center (x, y), radius piksel cinsinden." },
+  { term: "cv2.line(img, pt1, pt2, color, thickness)", value: "Başlangıç ve bitiş noktaları." },
+  { term: "cv2.putText(img, text, org, fontFace, fontScale, color, thickness, lineType)", value: "org yazının sol alt köşesi. lineType=cv2.LINE_AA yumuşak, kenar yumuşatmalı (anti-aliased) kenarlar verir." },
+  { term: "cv2.polylines(img, [pts], isClosed, color, thickness)", value: "pts, (N, 1, 2) biçiminde int32 bir dizi." },
+  { term: "cv2.fillPoly(img, [pts], color)", value: "Dolu bir çokgen; kalınlık argümanı yok. Derste yoktu; ödevin bonus görevi için buldum." },
+]} />
+
+## Noktalar (x, y)
+
+OpenCV'nin aldığı her nokta **(x, y)** = (sütun, satır). Dizi indeksleme ise
+tersi, `img[y, x]`, çünkü shape önce satırları verir.
+`cv2.rectangle(img, (384, 20), (500, 150), ...)` soldan 384, yukarıdan 20 piksel
+içeride başlar; sol üst köşesindeki piksel `img[20, 384]`'tür.
+
+Bu, `cv2.resize`'daki `dsize` ile aynı ters çevrilme: OpenCV önce x ile konuşur,
+NumPy önce satırla; aynı görüntüden ikisiyle de söz edilir.
+
+## Aynı demet, iki okuyucu
+
+Renk argümanı üç sayılık bir demettir (tuple) ve doğrudan dizinin üç kanalına
+yazılır. Bunun hangi renk olduğu, diziyi sonradan kimin okuduğuna bağlı —
+matplotlib (R, G, B), OpenCV penceresi (B, G, R) olarak okur.
+
+<PlotFigure
+  src="/blog/drawing-on-an-image/03-drawing-shapes.png"
+  alt="Aynı çizim iki kez: birinde mavi kare ve kırmızı daireler, diğerinde kırmızı kare ve mavi daireler; ardından kırmızı, dört kenarlı bir çokgen"
+  width={1170}
+  height={396}
+  caption="şek. 1 — aynı dizi plt.imshow ile (demetler R, G, B okunur) ve cv2.imshow ile (B, G, R), ardından isClosed=True ile cv2.polylines."
+/>
+
+Lab bu diziyi notebook'taki altı çağrıdan yeniden çiziyor. Okuyucuyu değiştir;
+kod listesi her demeti sabit tutuyor, yalnızca renk örnekleri değişiyor.
+
+<DrawingLab lang="tr" />
+
+İkinci sekme öbür sürpriz. **Kalınlık kenara ortalanır**: `thickness=10` ile 5
+piksel dikdörtgenin içine, 5 piksel dışına gider. Notebook'ta kontrol ettim: x =
+20'den 40'a bir dikdörtgen x = 15'ten 45'e boyanıyor. Notebook'taki ilk
+dikdörtgen üst kenarda (y = 0) duruyor; dış yarısı görüntüden taşıp kesiliyor ve
+üst kenar diğerlerinin yarısı kalınlığında çıkıyor.
+
+<FactList items={[
+  { term: "thickness > 0", value: "O kalınlıkta, kenara ortalanmış bir çerçeve." },
+  { term: "thickness < 0", value: "Dolu bir şekil. -1, -8 ve diğer tüm negatif değerler doldurur; cv2.FILLED, okunaklı adıyla -1." },
+]} />
+
+## dtype: int16 mı uint8 mi
+
+Kurs boş görüntüyü `np.int16` olarak oluşturuyor. Benim kurulumumda `putText`
+`int16` bir dizide çalışmadı; bu yüzden önce standart görüntü tipi olan `uint8`'e
+çevirdim:
+
+```python
+blank_image = blank_image.astype(np.uint8)
+cv2.putText(blank_image, text='Hello', org=(10, 500),
+            fontFace=cv2.FONT_HERSHEY_SIMPLEX, fontScale=4,
+            color=(255, 255, 255), thickness=3, lineType=cv2.LINE_AA)
+```
+
+## Çokgenler (N, 1, 2) ister
+
+`polylines` ve `fillPoly` nokta dizilerinden oluşan bir liste alır; her biri
+`int32` ve **(N, 1, 2)** biçiminde. Noktalar genelde düz bir (N, 2) liste olarak
+başlar:
+
+```python
+vertices = np.array([[100, 300], [200, 200], [400, 300], [200, 400]], dtype=np.int32)
+vertices.shape    # (4, 2)
+pts = vertices.reshape((-1, 1, 2))
+pts.shape         # (4, 1, 2)
+cv2.polylines(blank_image, [pts], isClosed=True, color=(255, 0, 0), thickness=5)
+```
+
+`reshape`'teki `-1`, "bu boyutu benim için hesapla" demek — burada 4. `pts`'in
+etrafındaki liste de süs değil: `polylines` tek çağrıda birden çok çokgen çizer,
+listedeki her dizi için bir tane.
+
+## Ödev: bir yüzün etrafına kutu
+
+Bölüm `dog_backpack.jpg` üzerindeki görevlerle bitiyor: renkleri düzelterek aç,
+çevir, köpeğin yüzünün etrafına kırmızı bir kutu ve mavi bir üçgen çiz, üçgeni
+doldur, sonra fare için bir script yaz ([sonraki yazı](/tr/blog/mouse-callbacks)).
+Kutu iki denemede oldu.
+
+<PlotFigure
+  src="/blog/drawing-on-an-image/03-06-face-box-coordinates.png"
+  alt="Sırt çantasındaki bir köpek üç kez: fazla aşağıda kalan bir kutuyla, yüze oturan bir kutuyla ve 100 piksellik bir ızgarayla"
+  width={1050}
+  height={420}
+  caption="şek. 2 — ilk deneme (200, 390)–(600, 780) kulakları kesiyor ve çenenin altına iniyor · son hâli (190, 360)–(610, 740) · 100 piksellik ızgarayla yalın görüntü."
+/>
+
+Püf noktası, koordinatları `plt.imshow`'un kendi eksenlerinden okumak: x'i yatay
+eksenden, y'yi dikey eksenden, sonra ayarlamak. Görüntü matplotlib için
+dönüştürüldüğünden renkler RGB:
+
+```python
+fix_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+rectangle_img = fix_image.copy()
+cv2.rectangle(rectangle_img, (190, 360), (610, 740), (255, 0, 0), thickness=10)   # kırmızı: RGB
+
+triangle_img = fix_image.copy()
+pts = np.array([[400, 360], [190, 740], [610, 740]], dtype=np.int32).reshape((-1, 1, 2))
+cv2.fillPoly(triangle_img, [pts], color=(0, 0, 255))                              # mavi: RGB
+```
+
+Son görev kuralı tersine çeviriyor. Kırmızı daireler bir OpenCV penceresinde,
+BGR olan özgün `img` üzerine çiziliyor — orada kırmızı `(0, 0, 255)`. İlk
+taslağımda `(255, 0, 0)` kullanmıştım; mavi daireler çizerdi. Aynı demet, hangi
+diziye ve hangi gösterime bağlı olarak farklı renk.
+
+## Kendini sına
+
+<Exercises>
+
+<Exercise n="1" question="cv2.circle(img, (50, 120), 10, (0, 255, 0), -1) — dizi indeksi olarak merkez hangi piksel?">
+
+`img[120, 50]`. Nokta (x, y) = (50. sütun, 120. satır); dizi önce satırla
+indekslenir. Kalınlığın -1 olması da daireyi dolu yapar.
+
+</Exercise>
+
+<Exercise n="2" question="cv2.rectangle(img, (100, 100), (200, 200), color, 20) çiziyorsun. Boyanan dikdörtgen hangi sütunları kaplar?">
+
+90'dan 210'a. Kalınlık kenara ortalandığı için 20 pikselin 10'u her kenarda
+verdiğin koordinatların dışına düşer; yalnızca sol kenar 90'dan 110'a boyanır.
+
+</Exercise>
+
+<Exercise n="3" question="(0, 0, 255) rengi plt.imshow ile gösterilen bir dizide hangi renk, cv2.imshow penceresinde hangi renk?">
+
+Demetleri (R, G, B) okuyan matplotlib'de mavi; (B, G, R) okuyan OpenCV
+penceresinde kırmızı. Dizi iki durumda da aynı sayıları tutar.
+
+</Exercise>
+
+<Exercise n="4" question="Bir üçgen vertices = np.array([[400, 360], [190, 740], [610, 740]], dtype=np.int32) olarak başlıyor. vertices.reshape((-1, 1, 2)) ne verir, neden [pts] olarak geçiliyor?">
+
+(3, 1, 2) biçiminde bir dizi: -1, NumPy'ın diğer iki boyuttan N = 3'ü
+hesaplamasını sağlar. Listeye konuyor çünkü `polylines` ve `fillPoly` tek
+çağrıda birden çok çokgen çizer, listedeki her dizi için bir tane.
+
+</Exercise>
+
+</Exercises>

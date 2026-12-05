@@ -1,0 +1,218 @@
+---
+title: 'Windows, Loops and Mouse Callbacks'
+summary: 'cv2.imshow opens a real window that only lives while a loop keeps calling waitKey. A callback lets OpenCV call your function on every mouse event. Why a drag needs global state, why the course rectangle leaves a trail when the mouse changes direction, and the canvas.copy() fix.'
+date: '2026-12-05'
+series: Image Processing
+seriesOrder: 4
+tags:
+  - image processing
+  - opencv
+  - python
+---
+
+This post is a **study file** for the last part of the image basics section of
+Jose Portilla's *Python for Computer Vision with OpenCV and Deep Learning*:
+OpenCV windows and drawing with the mouse. It was compiled and edited with AI
+from my own notes, notebooks and scripts. The lab in the middle is an OpenCV
+window rebuilt in the page and driven by the same callbacks, including the
+version of the rectangle code that leaves a trail and the version I wrote to
+fix it.
+
+## A window, not a plot
+
+`plt.imshow` draws inside the notebook. `cv2.imshow` opens a separate, real
+window — and that window only stays alive and responds while something keeps
+calling `cv2.waitKey`.
+
+```python
+img = cv2.imread('DATA/00-puppy.jpg')
+img = cv2.resize(img, (0, 0), fx=0.5, fy=0.5)   # too big for my screen
+
+while True:
+    cv2.imshow('Puppy', img)                    # imshow expects BGR: no conversion
+    if cv2.waitKey(1) & 0xFF == 27:             # ESC
+        break
+
+cv2.destroyAllWindows()
+```
+
+<FactList items={[
+  { term: "cv2.waitKey(ms)", value: "Processes the window's events and waits that many milliseconds for a key. Returns the key code, or -1 if none. waitKey(0) waits forever." },
+  { term: "& 0xFF", value: "Keeps the last 8 bits of the key code, which some systems need before the comparison works." },
+  { term: "27", value: "The ESC key. ord('q') would be the q key." },
+  { term: "cv2.destroyAllWindows()", value: "Closes the windows. Without it a window can hang — especially from Jupyter." },
+]} />
+
+### Notebook or script
+
+In Jupyter these windows can freeze the kernel, so the course runs window code as
+`.py` scripts. That moves one more thing: relative paths are resolved from the
+folder the script is **run** from, not the folder it lives in. The notebooks in
+`Code/` read `'../DATA/...'`; the scripts, run from the repo root, read
+`'DATA/...'` — which is why they check `if img is None` straight after `imread`.
+
+## Callbacks
+
+A callback is a function handed to OpenCV, which OpenCV then calls by itself
+every time something happens with the mouse inside the window. It must take
+exactly the arguments OpenCV passes:
+
+```python
+def draw_circle(event, x, y, flags, param):
+    if event == cv2.EVENT_LBUTTONDOWN:
+        cv2.circle(img, (x, y), 100, (0, 255, 0), -1)
+    elif event == cv2.EVENT_RBUTTONDOWN:
+        cv2.circle(img, (x, y), 100, (0, 0, 255), -1)   # BGR: red
+
+cv2.namedWindow(winname='my_drawing')                   # 1) create the window first
+cv2.setMouseCallback('my_drawing', draw_circle)         # 2) attach the function to it
+```
+
+<FactList items={[
+  { term: "event", value: "What happened: EVENT_LBUTTONDOWN, EVENT_RBUTTONDOWN, EVENT_MOUSEMOVE, EVENT_LBUTTONUP, …" },
+  { term: "x, y", value: "Where, in pixel coordinates — x first, like every other OpenCV point." },
+  { term: "flags, param", value: "Modifier keys, and anything you chose to pass along. Unused here, but they must be in the signature." },
+]} />
+
+The callback changes `img`; the loop shows the change on its next `imshow`. The
+two halves never call each other directly.
+
+One small trap in the circles notebook: `img = np.zeros((512, 512, 3))` is
+`float64`, and `cv2.imshow` treats floats as 0 to 1, so anything at 1 or above
+is full intensity. When I tried `np.int8` instead, the window came out gray.
+
+## Dragging needs state
+
+A click is complete in one event. A drag is not: the rectangle needs the point
+where the button went down, and that happened in an earlier call.
+
+<FactList items={[
+  { term: "EVENT_LBUTTONDOWN", value: "drawing = True; remember the start point, ix, iy = x, y." },
+  { term: "EVENT_MOUSEMOVE", value: "If drawing, draw the rectangle from (ix, iy) to the current (x, y)." },
+  { term: "EVENT_LBUTTONUP", value: "drawing = False; draw the final rectangle." },
+]} />
+
+```python
+drawing = False
+ix, iy = -1, -1
+
+def draw_rectangle(event, x, y, flags, params):
+    global ix, iy, drawing
+    ...
+```
+
+### Why `global`
+
+The callback **reassigns** `drawing`, `ix` and `iy`. In Python, assigning to a
+name inside a function creates a new local variable unless the name is declared
+`global`, so without it the values would vanish when the call returns and the
+next event would not know a drag had started. `img` does not need `global` in
+the course version: `cv2.rectangle(img, ...)` changes the array in place and
+`img = ...` is never written inside the function. Reading or mutating a global
+is fine; only reassigning needs the keyword.
+
+## The trail
+
+Dragging from top-left to bottom-right gave me a clean rectangle. Changing
+direction half-way gave me a strange shape. Try both in the lab — "Replay a
+drag" runs one that swings back towards the bottom-left.
+
+<MouseCallbackLab lang="en" />
+
+Every `MOUSEMOVE` paints a filled rectangle into `img` **for good**. Moving back
+cannot erase the bigger rectangles drawn a moment earlier, so what is left is
+the union of every intermediate rectangle. Dragging smoothly in one direction
+hides it, because each rectangle covers the one before.
+
+### The fix: redraw from a clean base
+
+Keep two images. `canvas` holds only the **finished** rectangles; `img` is what
+the window shows. On every move, start from a fresh copy of `canvas` and draw
+just the current preview. Only `LBUTTONUP` writes into `canvas`.
+
+```python
+canvas = np.zeros((512, 512, 3))   # finished rectangles only
+img = canvas.copy()                # what is shown: canvas + the rectangle being dragged
+
+def draw_rectangle(event, x, y, flags, params):
+    global ix, iy, drawing, img
+
+    if event == cv2.EVENT_LBUTTONDOWN:
+        drawing = True
+        ix, iy = x, y
+    elif event == cv2.EVENT_MOUSEMOVE and drawing:
+        img = canvas.copy()                                        # erase the previous preview
+        cv2.rectangle(img, (ix, iy), (x, y), (0, 255, 0), -1)
+    elif event == cv2.EVENT_LBUTTONUP:
+        drawing = False
+        cv2.rectangle(canvas, (ix, iy), (x, y), (0, 255, 0), -1)   # make it permanent
+        img = canvas.copy()
+```
+
+Now `img` **is** reassigned inside the callback, so it joins the `global` line.
+This "redraw from a clean base every frame" idea is how most interactive drawing
+tools work.
+
+## The assessment script
+
+The section's last task: open `dog_backpack.jpg` and draw empty red circles
+wherever the **right** button goes down. Two fixes went into my version after
+review — the task says right button, and I had used `LBUTTONDOWN`; and in an
+OpenCV window red is `(0, 0, 255)`.
+
+```python
+img = cv2.imread('DATA/dog_backpack.jpg')   # BGR, which is what cv2.imshow expects
+
+def draw_circle(event, x, y, flags, param):
+    if event == cv2.EVENT_RBUTTONDOWN:
+        cv2.circle(img, (x, y), 10, (0, 0, 255), 2)   # thickness 2: an empty circle
+```
+
+A third one I caught myself: I first showed `fix_image` in the window, the copy
+converted to RGB for matplotlib earlier in the notebook. The window is OpenCV's,
+so the original BGR `img` is the right one.
+
+## Check yourself
+
+<Exercises>
+
+<Exercise n="1" question="A script calls cv2.imshow('win', img) once and ends. The window flashes and disappears, or never draws. Why?">
+
+Nothing is processing the window's events. A window only redraws and responds
+while `cv2.waitKey` is being called — either once with `waitKey(0)` to wait for a
+key, or in a loop that breaks on one. Then `destroyAllWindows()` to close it.
+
+</Exercise>
+
+<Exercise n="2" question="What happens if cv2.setMouseCallback('my_drawing', f) runs before any window called 'my_drawing' exists?">
+
+It fails: the callback is attached to a window by name, and there is no window by
+that name yet. Create it first with `cv2.namedWindow('my_drawing')`, then attach
+the callback. The `imshow` calls in the loop reuse the same window.
+
+</Exercise>
+
+<Exercise n="3" question="You remove the global line from draw_rectangle. Dragging no longer draws anything. Why?">
+
+`drawing = True` and `ix, iy = x, y` now create local variables that disappear
+when the call ends. On the next MOUSEMOVE the function reads the global
+`drawing`, which is still False, so nothing is drawn.
+
+</Exercise>
+
+<Exercise n="4" question="In the fixed version, why must img be in the global list when the course version did not need it?">
+
+The fix reassigns it — `img = canvas.copy()` — and reassigning a name inside a
+function makes it local unless declared `global`. The course version only
+mutated the array with `cv2.rectangle(img, ...)`, which needs no declaration.
+
+</Exercise>
+
+<Exercise n="5" question="The assessment asks for red circles in an OpenCV window. Someone writes cv2.circle(img, (x, y), 10, (255, 0, 0), 2). What colour appears?">
+
+Blue. The window reads the array as BGR, so `(255, 0, 0)` is full blue. Red is
+`(0, 0, 255)` here — the opposite of the matplotlib side of the same notebook.
+
+</Exercise>
+
+</Exercises>

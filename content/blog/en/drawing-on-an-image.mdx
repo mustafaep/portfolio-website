@@ -1,0 +1,186 @@
+---
+title: 'Drawing on an Image'
+summary: "OpenCV's drawing functions paint straight into the array. Points are (x, y) while the array is indexed [y, x], a negative thickness fills, thickness is centred on the border, and the same colour tuple is red in one display and blue in the other."
+date: '2026-12-04'
+series: Image Processing
+seriesOrder: 3
+tags:
+  - image processing
+  - opencv
+  - python
+---
+
+This post is a **study file** for the drawing part of the image basics section of
+Jose Portilla's *Python for Computer Vision with OpenCV and Deep Learning*. It
+was compiled and edited with AI from my own notes, notebooks and the section's
+assessment. Drawing looks like the easy chapter, and mostly it is; the two
+things that tripped me up were where a thick line actually lands and what colour
+a tuple turns out to be.
+
+## A blank canvas
+
+```python
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+blank_image = np.zeros(shape=(512, 512, 3), dtype=np.int16)
+blank_image.shape    # (512, 512, 3)
+```
+
+`np.zeros` with three channels is a black colour image. Every drawing function
+then works **in place**: it changes the array you pass and also returns it. That
+is why the [previous post](/blog/opencv-bgr-resize-flip)'s point about imread
+returning a writable array matters — and why the assessment below draws on a
+`.copy()` each time, to keep the original clean for the next task.
+
+## The functions
+
+<FactList items={[
+  { term: "cv2.rectangle(img, pt1, pt2, color, thickness)", value: "pt1 is the top-left corner, pt2 the bottom-right one." },
+  { term: "cv2.circle(img, center, radius, color, thickness)", value: "center is (x, y), radius in pixels." },
+  { term: "cv2.line(img, pt1, pt2, color, thickness)", value: "Start and end points." },
+  { term: "cv2.putText(img, text, org, fontFace, fontScale, color, thickness, lineType)", value: "org is the bottom-left corner of the text. lineType=cv2.LINE_AA gives smooth, anti-aliased edges." },
+  { term: "cv2.polylines(img, [pts], isClosed, color, thickness)", value: "pts is an int32 array of shape (N, 1, 2)." },
+  { term: "cv2.fillPoly(img, [pts], color)", value: "A filled polygon, with no thickness argument. Not in the lecture; I found it for the assessment's bonus task." },
+]} />
+
+## Points are (x, y)
+
+Every point OpenCV takes is **(x, y)** = (column, row). Array indexing is the
+other way round, `img[y, x]`, because the shape is rows first. The rectangle
+`cv2.rectangle(img, (384, 20), (500, 150), ...)` starts 384 pixels from the left
+and 20 from the top; the pixel at its top-left corner is `img[20, 384]`.
+
+It is the same flip as `dsize` in `cv2.resize`: OpenCV speaks in x first,
+NumPy in rows first, and the same image is talked about in both.
+
+## Same tuple, two readers
+
+The colour argument is a tuple of three numbers, and it is written straight into
+the array's three channels. What colour that is depends on who reads the array
+afterwards — matplotlib as (R, G, B), an OpenCV window as (B, G, R).
+
+<PlotFigure
+  src="/blog/drawing-on-an-image/03-drawing-shapes.png"
+  alt="The same drawing twice, once with a blue square and red circles and once with a red square and blue circles, then a red four-sided polygon"
+  width={1170}
+  height={396}
+  caption="fig. 1 — the same array shown by plt.imshow (tuples read as R, G, B) and by cv2.imshow (B, G, R), then cv2.polylines with isClosed=True."
+/>
+
+The lab redraws that array from the notebook's six calls. Switch the reader; the
+code list keeps every tuple fixed and only the swatches change.
+
+<DrawingLab lang="en" />
+
+The second tab is the other surprise. **Thickness is centred on the border**:
+with `thickness=10`, 5 pixels go inside the rectangle and 5 outside. I checked it
+in the notebook: a rectangle from x = 20 to 40 is painted from x = 15 to 45. The
+first rectangle in the notebook sits on the top edge (y = 0), so its outer half
+falls off the image and the top border comes out half as thick as the others.
+
+<FactList items={[
+  { term: "thickness > 0", value: "An outline that thick, centred on the border." },
+  { term: "thickness < 0", value: "A filled shape. -1, -8 and every other negative value fill; cv2.FILLED is -1 with a readable name." },
+]} />
+
+## dtype: int16 versus uint8
+
+The course builds the blank image as `np.int16`. In my setup `putText` did not
+work on an `int16` array, so I converted to `uint8`, the standard image type,
+first:
+
+```python
+blank_image = blank_image.astype(np.uint8)
+cv2.putText(blank_image, text='Hello', org=(10, 500),
+            fontFace=cv2.FONT_HERSHEY_SIMPLEX, fontScale=4,
+            color=(255, 255, 255), thickness=3, lineType=cv2.LINE_AA)
+```
+
+## Polygons want (N, 1, 2)
+
+`polylines` and `fillPoly` take a list of point arrays, each `int32` and shaped
+**(N, 1, 2)**. Points usually start as a plain (N, 2) list:
+
+```python
+vertices = np.array([[100, 300], [200, 200], [400, 300], [200, 400]], dtype=np.int32)
+vertices.shape    # (4, 2)
+pts = vertices.reshape((-1, 1, 2))
+pts.shape         # (4, 1, 2)
+cv2.polylines(blank_image, [pts], isClosed=True, color=(255, 0, 0), thickness=5)
+```
+
+`-1` in `reshape` means "calculate this dimension for me" — here 4. And the list
+around `pts` is not decoration: `polylines` draws several polygons at once, one
+per array in the list.
+
+## The assessment: a box around a face
+
+The section ends with tasks on `dog_backpack.jpg`: open it with the colours
+corrected, flip it, draw a red box around the dog's face and a blue triangle,
+fill the triangle, then a script for the mouse (the [next post](/blog/mouse-callbacks)).
+The box took two tries.
+
+<PlotFigure
+  src="/blog/drawing-on-an-image/03-06-face-box-coordinates.png"
+  alt="A dog in a backpack three times: with a box that is too low, with a box that fits the face, and with a grid every 100 pixels"
+  width={1050}
+  height={420}
+  caption="fig. 2 — first try (200, 390)–(600, 780) cuts the ears and runs below the chin · final (190, 360)–(610, 740) · the plain image with a 100-pixel grid."
+/>
+
+The trick is to read coordinates off `plt.imshow`'s own axes: x from the
+horizontal axis, y from the vertical one, then adjust. And because the image had
+been converted for matplotlib, the colours are RGB:
+
+```python
+fix_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+rectangle_img = fix_image.copy()
+cv2.rectangle(rectangle_img, (190, 360), (610, 740), (255, 0, 0), thickness=10)   # red: RGB
+
+triangle_img = fix_image.copy()
+pts = np.array([[400, 360], [190, 740], [610, 740]], dtype=np.int32).reshape((-1, 1, 2))
+cv2.fillPoly(triangle_img, [pts], color=(0, 0, 255))                              # blue: RGB
+```
+
+The last task flips the rule. Its red circles are drawn in an OpenCV window on
+the original `img`, which is BGR — so red is `(0, 0, 255)` there. My first draft
+used `(255, 0, 0)` and would have drawn blue circles. Same tuple, different
+colour, depending on which array and which display.
+
+## Check yourself
+
+<Exercises>
+
+<Exercise n="1" question="cv2.circle(img, (50, 120), 10, (0, 255, 0), -1) — which pixel is the centre, as an array index?">
+
+`img[120, 50]`. The point is (x, y) = (column 50, row 120); the array is indexed
+row first. And thickness -1 makes it a filled circle.
+
+</Exercise>
+
+<Exercise n="2" question="You draw cv2.rectangle(img, (100, 100), (200, 200), color, 20). Which columns does the painted rectangle cover?">
+
+From 90 to 210. Thickness is centred on the border, so 10 of the 20 pixels fall
+outside the coordinates you gave on every side; the left edge alone is painted
+from 90 to 110.
+
+</Exercise>
+
+<Exercise n="3" question="The colour (0, 0, 255) — what colour is it on an array shown with plt.imshow, and in a cv2.imshow window?">
+
+Blue with matplotlib, which reads tuples as (R, G, B); red in an OpenCV window,
+which reads (B, G, R). The array holds the same numbers either way.
+
+</Exercise>
+
+<Exercise n="4" question="A triangle starts as vertices = np.array([[400, 360], [190, 740], [610, 740]], dtype=np.int32). What does vertices.reshape((-1, 1, 2)) give, and why is it passed as [pts]?">
+
+An array of shape (3, 1, 2): the -1 lets NumPy work out N = 3 from the other two
+dimensions. It goes in a list because `polylines` and `fillPoly` draw several
+polygons in one call, one per array in the list.
+
+</Exercise>
+
+</Exercises>

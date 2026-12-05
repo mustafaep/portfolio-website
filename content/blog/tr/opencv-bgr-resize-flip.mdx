@@ -1,0 +1,192 @@
+---
+title: "OpenCV BGR Okur"
+summary: "cv2.imread, PIL ile aynı türde bir NumPy dizisi döndürür; tek farkı turuncu bir köpeği maviye çevirir: kanallar B, G, R sırasıyla gelir. Sınırda dönüştürmek, imwrite'ın onları neden bir kez daha çevirdiği ve cv2.resize ile cv2.flip'teki (genişlik, yükseklik) – (yükseklik, genişlik) tuzağı."
+date: '2026-12-03'
+series: Görüntü İşleme
+seriesOrder: 2
+tags:
+  - görüntü işleme
+  - opencv
+  - python
+---
+
+Bu yazı, görüntü işleme çalışma planımın OpenCV'nin kendisini kullanan ilk
+bölümü için bir **çalışma dosyası**. Jose Portilla'nın *Python for Computer
+Vision with OpenCV and Deep Learning* kursunun görüntü temelleri bölümünden
+aldığım notlardan ve notebook'lardan, yapay zekâ yardımıyla derlenip düzenlendi.
+[Önceki yazı](/tr/blog/image-as-an-array) köpek fotoğrafını PIL ile açmıştı; bu
+yazı aynı dosyayı OpenCV ile açıyor ve ilk görüntü mavi çıkıyor.
+
+## OpenCV ile görüntü açmak
+
+```python
+import cv2
+import matplotlib.pyplot as plt
+
+img = cv2.imread('../DATA/00-puppy.jpg')
+type(img)    # numpy.ndarray
+img.shape    # (1300, 1950, 3)
+```
+
+Sonuç sıradan bir NumPy dizisi; önceki yazıdaki her şey geçerli: önce satırlar,
+`uint8`, kanal başına bir değer. İki şey farklı.
+
+<FactList items={[
+  { term: "Yazılabilir", value: "PIL görüntüsü üzerindeki np.asarray(pic)'in aksine imread'in döndürdüğü dizi kendi belleğinin sahibi, yani yerinde düzenlenebilir — bir sonraki yazıdaki çizim fonksiyonlarının yaptığı da tam olarak bu." },
+  { term: "Yanlış yolda None", value: "imread dosya yoksa hata vermez. None döndürür; hata ancak bir satır sonra 'NoneType' object has no attribute 'shape' olarak ortaya çıkar." },
+]} />
+
+İkincisi her script'te bir korumayı hak ediyor:
+
+```python
+img = cv2.imread('DATA/00-puppy.jpg')
+if img is None:
+    raise FileNotFoundError('Image not found: run this script from the repo root')
+```
+
+## B, G, R
+
+OpenCV üç kanalı **B, G, R** sırasıyla tutar. matplotlib, PIL ve neredeyse
+geri kalan her şey **R, G, B** kullanır. Piksel değerleri aynı; yalnızca 0. ve
+2. indeksin anlamı yer değiştirmiş.
+
+<FactList items={[
+  { term: "OpenCV", value: "imread, imshow, imwrite ve çizim fonksiyonlarının renkleri hep BGR: img[:,:,0] mavidir." },
+  { term: "matplotlib, PIL", value: "RGB: img[:,:,0] kırmızıdır." },
+]} />
+
+Diziyi yazan tarafla okuyan taraf anlaşamazsa ekranda kırmızıyla mavi yer
+değiştirir. Notebook'umda bunun üç hâliyle de karşılaştım:
+
+<PlotFigure
+  src="/blog/opencv-bgr-resize-flip/03-bgr-vs-rgb.png"
+  alt="Köpek fotoğrafının üç kopyası: mavi, turuncu ve yine mavi"
+  width={1170}
+  height={306}
+  caption="şek. 1 — imread'den gelen dizi plt.imshow ile (mavi köpek) · cv2.cvtColor(img, cv2.COLOR_BGR2RGB) sonrası (doğru) · RGB dizi cv2.imwrite ile kaydedilip yeniden açılınca (mavi)."
+/>
+
+1. **`plt.imshow(cv2.imread(...))`** — matplotlib mavi kanalı kırmızı diye
+   okuyor, turuncu köpek maviye dönüyor.
+2. **`cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`** — kanallar yeniden sıralanıyor ve
+   matplotlib doğru renkleri gösteriyor.
+3. **`cv2.imwrite('totaly_new.jpg', fix_img)`**, `fix_img` dönüştürülmüş RGB
+   dizi iken — kaydedilen dosya mavi. `imwrite` BGR varsayıyor, diske giderken
+   değişim bir kez daha oluyor. Ölçtüm: gerçek ortalamalar (R, G, B) =
+   (57, 52, 44), kaydedilen dosyanınkiler (44, 52, 57). Kırmızıyla mavi tam
+   olarak yer değiştirmiş, yeşil olduğu gibi.
+
+Aşağıdaki lab'da dizi ve okuyan taraf ayrı anahtarlar. İmleci fotoğrafın üzerinde
+gezdir: imlecin altındaki üç sayı dizinin kendi sırasıyla yazılıyor ve yalnızca
+okuyan değiştiğinde değişmiyor.
+
+<BgrResizeLab lang="tr" src="/blog/image-as-an-array/00-puppy.jpg" />
+
+Altı kombinasyondan çıkan kural: OpenCV'nin içindeyken BGR'de kal, yalnızca
+sınırda dönüştür.
+
+```python
+img = cv2.imread(path)                                   # BGR
+rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)               # matplotlib, PIL, çoğu model için
+cv2.imshow('win', img)                                   # OpenCV penceresi: BGR kalsın
+cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))  # kaydetmeden önce BGR'ye geri
+```
+
+Peki neden BGR? Yaygın açıklama tarihsel: OpenCV ilk yazıldığında BGR, kamera
+üreticileri ve Windows bitmap gibi görüntü biçimleri arasında yaygın bir piksel
+sırasıydı; eski kod çalışmaya devam etsin diye hiç değiştirilmedi.
+
+### Doğrudan gri tonlamalı okumak
+
+`imread` ikinci argüman olarak bir bayrak alır. `cv2.IMREAD_GRAYSCALE` ile
+`(1300, 1950)` biçiminde 2B bir dizi döner ve kanal sırası sorunu ortadan kalkar
+— ama `cmap='gray'` vermezsen matplotlib ona viridis uygular, tıpkı önceki
+yazıdaki tek kanalda olduğu gibi.
+
+## Boyutlandırma: (genişlik, yükseklik)
+
+`cv2.resize` yeni boyutu iki şekilde alır.
+
+<FactList items={[
+  { term: "cv2.resize(img, (1000, 400))", value: "Kesin boyut. (400, 1000, 3) olarak döner ve en-boy oranı değişir — köpek gerilir." },
+  { term: "cv2.resize(img, (0, 0), fx=0.5, fy=0.5)", value: "Ölçek çarpanları. dsize (0, 0), \"fx ve fy'den hesapla\" demek. (650, 975, 3) olarak döner; eşit çarpanlar en-boy oranını korur." },
+]} />
+
+Tuzak sıralamada. `dsize` **(genişlik, yükseklik)**, önce x; OpenCV her noktayı
+ve boyutu böyle verir. `img.shape` ise **(yükseklik, genişlik, kanal)**, önce
+satırlar; NumPy her diziyi böyle verir. `(1000, 400)` 1000 genişlik ve 400
+yükseklik demek, shape'i ise ters sırayla yazılıyor.
+
+Daha küçük bir tuzak: `cv2.resize(img, (0, 0), img, 0.5, 0.5)` de çalışır, ama
+üçüncü konumsal argüman `fx` değil, çıktı dizisi olan `dst`. `fx=0.5, fy=0.5`'i
+anahtar kelimeyle yazmak bu karışıklığı önler.
+
+## Çevirme
+
+<FactList items={[
+  { term: "cv2.flip(img, 0)", value: "Dikey: x ekseni etrafında baş aşağı. img[::-1, :] ile aynı." },
+  { term: "cv2.flip(img, 1)", value: "Yatay: y ekseni etrafında ayna. img[:, ::-1] ile aynı." },
+  { term: "cv2.flip(img, -1)", value: "İkisi birden; 180° döndürmeyle aynı şey." },
+]} />
+
+<PlotFigure
+  src="/blog/opencv-bgr-resize-flip/03-resize-and-flip.png"
+  alt="Köpek fotoğrafı: özgün, 1000'e 400 gerilmiş, baş aşağı, aynalanmış ve 180 derece döndürülmüş"
+  width={1530}
+  height={288}
+  caption="şek. 2 — özgün · resize(img, (1000, 400)) · flip 0 · flip 1 · flip -1. Yukarıdaki lab'ın ikinci sekmesi bunları ortak bir ölçekte çiziyor."
+/>
+
+İki işlem de ileride geri geliyor. Bir sinir ağı 224 × 224 gibi sabit bir giriş
+boyutu ister; buna ideal olarak en-boy oranını koruyarak boyutlandırıp kalanını
+doldurarak (padding) ulaşılır. Yatay çevirme en yaygın veri artırma (data
+augmentation) yöntemidir, çünkü aynalanmış bir kedi yine kedidir; dikey çevirme
+genelde gerçekçi değildir — baş aşağı bir sokak sahnesi artık sokak sahnesi
+değildir.
+
+## Kendini sına
+
+<Exercises>
+
+<Exercise n="1" question="plt.imshow(cv2.imread('dog.jpg')) mavi tüylü bir köpek gösteriyor. Dosya bozuk mu? Çözüm ne?">
+
+Dosya sağlam. imread BGR döndürür, matplotlib RGB okur; mavi kırmızı, kırmızı
+mavi olarak çizilir. Göstermeden önce dönüştür:
+`plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))`.
+
+</Exercise>
+
+<Exercise n="2" question="Notebook'ta göstermek için bir görüntüyü RGB'ye çeviriyorsun, sonra aynı diziyi cv2.imwrite ile kaydediyorsun. Kaydedilen dosya nasıl görünür, neden?">
+
+Dosyada kırmızıyla mavi yer değiştirmiş olur. imwrite girdisinin BGR olduğunu
+varsayar ve öyle yazar; RGB bir dizi diske giderken bir kez daha çevrilir. Önce
+geri dönüştür: `cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))`, ya da
+özgün BGR diziyi kaydet.
+
+</Exercise>
+
+<Exercise n="3" question="Renkli bir görüntü için cv2.resize(img, (300, 200))'ün shape'i nedir?">
+
+`(200, 300, 3)`. dsize (genişlik, yükseklik) olduğu için sonuç 300 genişlik ve
+200 yükseklikte; shape ise önce satırları yazar.
+
+</Exercise>
+
+<Exercise n="4" question="Bir script img = cv2.imread('DATA/photo.jpg') çalıştırıyor ve bir satır sonra 'NoneType' object has no attribute 'shape' ile çöküyor. Ne oldu?">
+
+imread dosyayı bulamadı ve hata vermek yerine None döndürdü. Yol, dosyanın
+bulunduğu klasöre değil, script'in **çalıştırıldığı** klasöre göre çözülür —
+script'i repo kökünden çalıştır ya da yolu düzelt. `if img is None: raise
+FileNotFoundError(...)` gibi bir koruma, gerçek nedeni ilk gördüğün hata yapar.
+
+</Exercise>
+
+<Exercise n="5" question="Hangi flipCode img[:, ::-1] ile aynı sonucu verir? Sokak fotoğrafları için veri artırmada hangisi güvenli?">
+
+`cv2.flip(img, 1)`: sütunların sırasını tersine çevirmek görüntüyü soldan sağa
+aynalar. Güvenli artırma bu yatay çevirmedir; baş aşağı bir sokak (flipCode 0 ya
+da -1) modelin hiç görmeyeceği bir sahnedir.
+
+</Exercise>
+
+</Exercises>

@@ -1,0 +1,221 @@
+---
+title: 'Pencereler, Döngüler ve Fare Callback’leri'
+summary: "cv2.imshow gerçek bir pencere açar; pencere ancak bir döngü waitKey'i çağırdıkça yaşar. Callback, OpenCV'nin her fare olayında senin fonksiyonunu çağırmasını sağlar. Sürüklemenin neden global durum istediği, kurs dikdörtgeninin fare yön değiştirince neden iz bıraktığı ve canvas.copy() düzeltmesi."
+date: '2026-12-05'
+series: Görüntü İşleme
+seriesOrder: 4
+tags:
+  - görüntü işleme
+  - opencv
+  - python
+---
+
+Bu yazı, Jose Portilla'nın *Python for Computer Vision with OpenCV and Deep
+Learning* kursundaki görüntü temelleri bölümünün son kısmı için bir **çalışma
+dosyası**: OpenCV pencereleri ve fareyle çizim. Kendi notlarımdan,
+notebook'larımdan ve script'lerimden, yapay zekâ yardımıyla derlenip düzenlendi.
+Ortadaki lab, sayfanın içinde yeniden kurulmuş ve aynı callback'lerle çalışan bir
+OpenCV penceresi; iz bırakan dikdörtgen kodu da, onu düzeltmek için yazdığım
+sürüm de içinde.
+
+## Grafik değil, pencere
+
+`plt.imshow` notebook'un içine çizer. `cv2.imshow` ayrı, gerçek bir pencere açar
+— ve bu pencere ancak bir şey `cv2.waitKey`'i çağırmaya devam ettikçe yaşar ve
+tepki verir.
+
+```python
+img = cv2.imread('DATA/00-puppy.jpg')
+img = cv2.resize(img, (0, 0), fx=0.5, fy=0.5)   # ekranım için fazla büyük
+
+while True:
+    cv2.imshow('Puppy', img)                    # imshow BGR bekler: dönüşüm yok
+    if cv2.waitKey(1) & 0xFF == 27:             # ESC
+        break
+
+cv2.destroyAllWindows()
+```
+
+<FactList items={[
+  { term: "cv2.waitKey(ms)", value: "Pencerenin olaylarını işler ve o kadar milisaniye bir tuş bekler. Tuş kodunu, tuş yoksa -1 döndürür. waitKey(0) sonsuza kadar bekler." },
+  { term: "& 0xFF", value: "Tuş kodunun son 8 bitini tutar; bazı sistemlerde karşılaştırmanın çalışması için gerekir." },
+  { term: "27", value: "ESC tuşu. ord('q') q tuşu olurdu." },
+  { term: "cv2.destroyAllWindows()", value: "Pencereleri kapatır. Olmazsa pencere takılı kalabilir — özellikle Jupyter'dan." },
+]} />
+
+### Notebook mu script mi
+
+Jupyter'da bu pencereler kernel'i dondurabilir; bu yüzden kurs pencere kodunu
+`.py` script'leri olarak çalıştırıyor. Bu bir şeyi daha değiştiriyor: göreli
+yollar, script'in bulunduğu klasöre göre değil, **çalıştırıldığı** klasöre göre
+çözülür. `Code/` içindeki notebook'lar `'../DATA/...'` okur; repo kökünden
+çalıştırılan script'ler `'DATA/...'` — `imread`'den hemen sonra
+`if img is None` kontrol etmelerinin nedeni de bu.
+
+## Callback'ler
+
+Callback, OpenCV'ye verilen bir fonksiyondur; OpenCV pencerenin içinde fareyle
+ilgili her şey olduğunda onu kendiliğinden çağırır. OpenCV'nin geçtiği
+argümanları aynen alması gerekir:
+
+```python
+def draw_circle(event, x, y, flags, param):
+    if event == cv2.EVENT_LBUTTONDOWN:
+        cv2.circle(img, (x, y), 100, (0, 255, 0), -1)
+    elif event == cv2.EVENT_RBUTTONDOWN:
+        cv2.circle(img, (x, y), 100, (0, 0, 255), -1)   # BGR: kırmızı
+
+cv2.namedWindow(winname='my_drawing')                   # 1) önce pencereyi oluştur
+cv2.setMouseCallback('my_drawing', draw_circle)         # 2) fonksiyonu ona bağla
+```
+
+<FactList items={[
+  { term: "event", value: "Ne oldu: EVENT_LBUTTONDOWN, EVENT_RBUTTONDOWN, EVENT_MOUSEMOVE, EVENT_LBUTTONUP, …" },
+  { term: "x, y", value: "Nerede, piksel koordinatlarıyla — diğer her OpenCV noktası gibi önce x." },
+  { term: "flags, param", value: "Yardımcı tuşlar ve yanında taşımayı seçtiğin her şey. Burada kullanılmıyor ama imzada olmaları şart." },
+]} />
+
+Callback `img`'i değiştirir; döngü bu değişikliği bir sonraki `imshow`'da
+gösterir. İki taraf birbirini hiç doğrudan çağırmaz.
+
+Daireler notebook'unda küçük bir tuzak: `img = np.zeros((512, 512, 3))`
+`float64`'tür ve `cv2.imshow` float'ları 0 ile 1 arasında yorumlar; 1 ve üstü tam
+yoğunluktur. Yerine `np.int8` denediğimde pencere gri çıktı.
+
+## Sürükleme durum ister
+
+Bir tıklama tek olayda biter. Sürükleme bitmez: dikdörtgen, tuşa basılan noktaya
+ihtiyaç duyar ve o an daha önceki bir çağrıda yaşandı.
+
+<FactList items={[
+  { term: "EVENT_LBUTTONDOWN", value: "drawing = True; başlangıç noktasını hatırla, ix, iy = x, y." },
+  { term: "EVENT_MOUSEMOVE", value: "drawing ise (ix, iy)'den o anki (x, y)'ye dikdörtgeni çiz." },
+  { term: "EVENT_LBUTTONUP", value: "drawing = False; son dikdörtgeni çiz." },
+]} />
+
+```python
+drawing = False
+ix, iy = -1, -1
+
+def draw_rectangle(event, x, y, flags, params):
+    global ix, iy, drawing
+    ...
+```
+
+### Neden `global`
+
+Callback `drawing`, `ix` ve `iy`'ye **yeniden atama** yapar. Python'da bir
+fonksiyonun içinde bir isme atama yapmak, isim `global` olarak bildirilmedikçe
+yeni bir yerel değişken oluşturur; bildirmezsen değerler çağrı bitince kaybolur
+ve sonraki olay bir sürüklemenin başladığını bilemez. Kurs sürümünde `img` için
+`global` gerekmez: `cv2.rectangle(img, ...)` diziyi yerinde değiştirir ve
+fonksiyonun içinde hiç `img = ...` yazılmaz. Bir global'i okumak ya da
+değiştirmek (mutate) serbest; yalnızca yeniden atamak bu anahtar kelimeyi ister.
+
+## İz
+
+Sol üstten sağ alta sürükleyince temiz bir dikdörtgen çıktı. Yarı yolda yön
+değiştirince garip bir şekil çıktı. İkisini de lab'da dene — "Sürüklemeyi oynat",
+yarıda sol alta doğru dönen bir sürükleme çalıştırıyor.
+
+<MouseCallbackLab lang="tr" />
+
+Her `MOUSEMOVE`, `img`'e **kalıcı olarak** dolu bir dikdörtgen boyar. Geri
+gitmek, az önce çizilen büyük dikdörtgenleri silemez; geriye tüm ara
+dikdörtgenlerin birleşimi kalır. Tek yönde düzgünce sürüklemek bunu gizler,
+çünkü her dikdörtgen bir öncekini örter.
+
+### Düzeltme: temiz bir tabandan yeniden çiz
+
+İki görüntü tut. `canvas` yalnızca **bitmiş** dikdörtgenleri tutar; `img`
+pencerenin gösterdiği şeydir. Her harekette `canvas`'ın taze bir kopyasından
+başla ve sadece o anki önizlemeyi çiz. `canvas`'a yalnızca `LBUTTONUP` yazar.
+
+```python
+canvas = np.zeros((512, 512, 3))   # yalnızca bitmiş dikdörtgenler
+img = canvas.copy()                # gösterilen: canvas + sürüklenen dikdörtgen
+
+def draw_rectangle(event, x, y, flags, params):
+    global ix, iy, drawing, img
+
+    if event == cv2.EVENT_LBUTTONDOWN:
+        drawing = True
+        ix, iy = x, y
+    elif event == cv2.EVENT_MOUSEMOVE and drawing:
+        img = canvas.copy()                                        # önceki önizlemeyi sil
+        cv2.rectangle(img, (ix, iy), (x, y), (0, 255, 0), -1)
+    elif event == cv2.EVENT_LBUTTONUP:
+        drawing = False
+        cv2.rectangle(canvas, (ix, iy), (x, y), (0, 255, 0), -1)   # kalıcı yap
+        img = canvas.copy()
+```
+
+Artık `img` callback'in içinde **yeniden atanıyor**, bu yüzden o da `global`
+satırına katılıyor. "Her karede temiz bir tabandan yeniden çiz" fikri, çoğu
+etkileşimli çizim aracının çalışma biçimi.
+
+## Ödev script'i
+
+Bölümün son görevi: `dog_backpack.jpg`'yi aç ve **sağ** tuşa basılan her yere
+içi boş kırmızı daireler çiz. Benim sürümüme gözden geçirmeden sonra iki düzeltme
+girdi — görev sağ tuş diyor, ben `LBUTTONDOWN` kullanmıştım; ve OpenCV
+penceresinde kırmızı `(0, 0, 255)`.
+
+```python
+img = cv2.imread('DATA/dog_backpack.jpg')   # BGR; cv2.imshow'un beklediği de bu
+
+def draw_circle(event, x, y, flags, param):
+    if event == cv2.EVENT_RBUTTONDOWN:
+        cv2.circle(img, (x, y), 10, (0, 0, 255), 2)   # kalınlık 2: içi boş daire
+```
+
+Üçüncüsünü kendim yakaladım: pencerede önce `fix_image`'i göstermiştim; o,
+notebook'un başında matplotlib için RGB'ye çevrilmiş kopyaydı. Pencere OpenCV'nin,
+yani doğru olan özgün BGR `img`.
+
+## Kendini sına
+
+<Exercises>
+
+<Exercise n="1" question="Bir script cv2.imshow('win', img)'i bir kez çağırıp bitiyor. Pencere bir an görünüp kayboluyor ya da hiç çizilmiyor. Neden?">
+
+Pencerenin olaylarını işleyen bir şey yok. Pencere ancak `cv2.waitKey`
+çağrıldıkça yeniden çizilir ve tepki verir — ya bir tuş beklemek için bir kez
+`waitKey(0)` ile, ya da bir tuşta kırılan bir döngüyle. Sonra kapatmak için
+`destroyAllWindows()`.
+
+</Exercise>
+
+<Exercise n="2" question="cv2.setMouseCallback('my_drawing', f), 'my_drawing' adında bir pencere yokken çalışırsa ne olur?">
+
+Hata verir: callback bir pencereye adıyla bağlanır ve o adda henüz bir pencere
+yok. Önce `cv2.namedWindow('my_drawing')` ile oluştur, sonra callback'i bağla.
+Döngüdeki `imshow` çağrıları aynı pencereyi kullanır.
+
+</Exercise>
+
+<Exercise n="3" question="draw_rectangle'dan global satırını siliyorsun. Sürüklemek artık hiçbir şey çizmiyor. Neden?">
+
+`drawing = True` ve `ix, iy = x, y` artık çağrı bitince kaybolan yerel
+değişkenler oluşturuyor. Bir sonraki MOUSEMOVE'da fonksiyon hâlâ False olan
+global `drawing`'i okuyor ve hiçbir şey çizilmiyor.
+
+</Exercise>
+
+<Exercise n="4" question="Düzeltilmiş sürümde, kurs sürümünde gerekmezken img neden global listesinde olmak zorunda?">
+
+Düzeltme onu yeniden atıyor — `img = canvas.copy()` — ve bir fonksiyonun içinde
+bir isme yeniden atama yapmak, `global` bildirilmedikçe onu yerel yapar. Kurs
+sürümü diziyi yalnızca `cv2.rectangle(img, ...)` ile değiştiriyordu; bu bir
+bildirim gerektirmez.
+
+</Exercise>
+
+<Exercise n="5" question="Ödev bir OpenCV penceresinde kırmızı daireler istiyor. Biri cv2.circle(img, (x, y), 10, (255, 0, 0), 2) yazıyor. Hangi renk çıkar?">
+
+Mavi. Pencere diziyi BGR okur, yani `(255, 0, 0)` tam mavidir. Burada kırmızı
+`(0, 0, 255)` — aynı notebook'un matplotlib tarafının tersi.
+
+</Exercise>
+
+</Exercises>

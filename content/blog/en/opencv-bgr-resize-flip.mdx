@@ -1,0 +1,191 @@
+---
+title: 'OpenCV Reads in BGR'
+summary: 'cv2.imread hands back the same kind of NumPy array as PIL, with one difference that turns an orange puppy blue: the channels come in B, G, R order. Converting at the border, why imwrite swaps them again, and the (width, height) versus (height, width) trap in cv2.resize and cv2.flip.'
+date: '2026-12-03'
+series: Image Processing
+seriesOrder: 2
+tags:
+  - image processing
+  - opencv
+  - python
+---
+
+This post is a **study file** for the first section of my image processing study
+plan that uses OpenCV itself. It was compiled and edited with AI from my own
+notes and notebooks on the image basics section of Jose Portilla's *Python for
+Computer Vision with OpenCV and Deep Learning*. The [previous post](/blog/image-as-an-array)
+opened the puppy with PIL; this one opens the same file with OpenCV, and the
+first picture comes out blue.
+
+## Opening an image with OpenCV
+
+```python
+import cv2
+import matplotlib.pyplot as plt
+
+img = cv2.imread('../DATA/00-puppy.jpg')
+type(img)    # numpy.ndarray
+img.shape    # (1300, 1950, 3)
+```
+
+The result is an ordinary NumPy array, so everything from the last post still
+holds: rows first, `uint8`, one value per channel. Two things are different.
+
+<FactList items={[
+  { term: "Writable", value: "Unlike np.asarray(pic) on a PIL image, the array imread returns owns its memory, so it can be edited in place — which is exactly what the drawing functions in the next post do." },
+  { term: "None on a wrong path", value: "imread does not raise when the file is missing. It returns None, and the error only appears a line later, as 'NoneType' object has no attribute 'shape'." },
+]} />
+
+The second one is worth a guard in every script:
+
+```python
+img = cv2.imread('DATA/00-puppy.jpg')
+if img is None:
+    raise FileNotFoundError('Image not found: run this script from the repo root')
+```
+
+## B, G, R
+
+OpenCV stores the three channels in **B, G, R** order. matplotlib, PIL and almost
+everything else use **R, G, B**. The pixel values are the same; only the meaning
+of index 0 and index 2 is swapped.
+
+<FactList items={[
+  { term: "OpenCV", value: "imread, imshow, imwrite and the colours of the drawing functions are all BGR: img[:,:,0] is blue." },
+  { term: "matplotlib, PIL", value: "RGB: img[:,:,0] is red." },
+]} />
+
+If the side that wrote the array and the side that reads it do not agree, red and
+blue trade places on screen. My notebook ran into all three versions of that:
+
+<PlotFigure
+  src="/blog/opencv-bgr-resize-flip/03-bgr-vs-rgb.png"
+  alt="Three copies of the puppy photo: blue, orange, and blue again"
+  width={1170}
+  height={306}
+  caption="fig. 1 — plt.imshow on the array from imread (blue puppy) · after cv2.cvtColor(img, cv2.COLOR_BGR2RGB) (correct) · the RGB array saved with cv2.imwrite and opened again (blue)."
+/>
+
+1. **`plt.imshow(cv2.imread(...))`** — matplotlib reads the blue channel as red,
+   so the orange puppy turns blue.
+2. **`cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`** — the channels are reordered and
+   matplotlib shows the right colours.
+3. **`cv2.imwrite('totaly_new.jpg', fix_img)`** where `fix_img` is the converted
+   RGB array — the saved file is blue. `imwrite` assumes BGR, so the swap happens
+   once more on the way to disk. I measured it: the true means are
+   (R, G, B) = (57, 52, 44), the saved file's are (44, 52, 57). Red and blue
+   exactly swapped, green untouched.
+
+In the lab below the array and the reader are separate switches. Hover the
+photo: the three numbers under the cursor are printed in the array's own order,
+and they do not change when only the reader does.
+
+<BgrResizeLab lang="en" src="/blog/image-as-an-array/00-puppy.jpg" />
+
+The rule that falls out of the six combinations: stay in BGR while you are
+inside OpenCV, and convert only at the border.
+
+```python
+img = cv2.imread(path)                                   # BGR
+rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)               # for matplotlib, PIL, most models
+cv2.imshow('win', img)                                   # OpenCV window: keep BGR
+cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))  # back to BGR before saving
+```
+
+Why BGR at all? The usual explanation is history: BGR was a common pixel order
+among camera makers and image formats such as Windows bitmaps when OpenCV was
+first written, and it was never changed so that old code keeps working.
+
+### Reading straight to grayscale
+
+`imread` takes a flag as its second argument. With `cv2.IMREAD_GRAYSCALE` it
+returns a 2D array of shape `(1300, 1950)`, and the channel-order question
+disappears — but matplotlib will apply viridis to it unless you pass
+`cmap='gray'`, exactly as with the single channel in the last post.
+
+## Resizing: (width, height)
+
+`cv2.resize` takes the new size in two ways.
+
+<FactList items={[
+  { term: "cv2.resize(img, (1000, 400))", value: "An exact size. Comes back as (400, 1000, 3), and the aspect ratio changes — the puppy is stretched." },
+  { term: "cv2.resize(img, (0, 0), fx=0.5, fy=0.5)", value: "Scale factors. dsize (0, 0) means \"work it out from fx and fy\". Comes back as (650, 975, 3); equal factors keep the aspect ratio." },
+]} />
+
+The trap is in the order. `dsize` is **(width, height)**, x first, the way
+OpenCV gives every point and size. `img.shape` is **(height, width,
+channels)**, rows first, the way NumPy gives every array. `(1000, 400)` is 1000
+wide and 400 tall, and its shape is printed back the other way round.
+
+A smaller one: `cv2.resize(img, (0, 0), img, 0.5, 0.5)` also runs, but the third
+positional argument is `dst`, the output array, not `fx`. Writing `fx=0.5,
+fy=0.5` as keywords avoids the mix-up.
+
+## Flipping
+
+<FactList items={[
+  { term: "cv2.flip(img, 0)", value: "Vertical: upside down, around the x-axis. The same as img[::-1, :]." },
+  { term: "cv2.flip(img, 1)", value: "Horizontal: a mirror, around the y-axis. The same as img[:, ::-1]." },
+  { term: "cv2.flip(img, -1)", value: "Both at once, which is a 180° rotation." },
+]} />
+
+<PlotFigure
+  src="/blog/opencv-bgr-resize-flip/03-resize-and-flip.png"
+  alt="The puppy photo: original, stretched to 1000 by 400, upside down, mirrored, and rotated 180 degrees"
+  width={1530}
+  height={288}
+  caption="fig. 2 — original · resize(img, (1000, 400)) · flip 0 · flip 1 · flip -1. The second tab of the lab above draws these to one common scale."
+/>
+
+Both operations come back later. A neural network needs a fixed input size such
+as 224 × 224, ideally reached by resizing with the aspect ratio kept and padding
+the rest. A horizontal flip is the most common data augmentation, because a
+mirrored cat is still a cat; a vertical flip usually is not realistic — a street
+scene upside down is not a street scene.
+
+## Check yourself
+
+<Exercises>
+
+<Exercise n="1" question="plt.imshow(cv2.imread('dog.jpg')) shows a dog with blue fur. Is the file broken? What is the fix?">
+
+The file is fine. imread returns BGR and matplotlib reads RGB, so blue is drawn
+as red and red as blue. Convert before showing:
+`plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))`.
+
+</Exercise>
+
+<Exercise n="2" question="You convert an image to RGB to show it in a notebook, then save that same array with cv2.imwrite. What does the saved file look like, and why?">
+
+Red and blue are swapped in the file. imwrite assumes its input is BGR and
+writes it as such, so an RGB array gets swapped once more on the way to disk.
+Convert back first: `cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))`,
+or save the original BGR array.
+
+</Exercise>
+
+<Exercise n="3" question="What is the shape of cv2.resize(img, (300, 200)) for a colour image?">
+
+`(200, 300, 3)`. dsize is (width, height), so the result is 300 wide and 200
+tall, and the shape lists rows first.
+
+</Exercise>
+
+<Exercise n="4" question="A script runs img = cv2.imread('DATA/photo.jpg') and crashes one line later with 'NoneType' object has no attribute 'shape'. What went wrong?">
+
+imread could not find the file and returned None instead of raising. The path is
+relative to the folder the script is **run** from, not to where the file lives —
+run it from the repo root, or fix the path. A guard like `if img is None: raise
+FileNotFoundError(...)` makes the real cause the first error you see.
+
+</Exercise>
+
+<Exercise n="5" question="Which flipCode gives the same result as img[:, ::-1]? Which is safe as data augmentation for street photos?">
+
+`cv2.flip(img, 1)`: reversing the column order mirrors the image left to right.
+That horizontal flip is the safe augmentation; an upside-down street (flipCode 0
+or -1) is not a scene the model will ever see.
+
+</Exercise>
+
+</Exercises>

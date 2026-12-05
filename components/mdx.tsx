@@ -16,6 +16,10 @@ import {
   SearchFigure,
 } from '@/components/linked-list/figures';
 import { ImageArrayLab } from '@/components/image/array-lab';
+import { BgrResizeLab } from '@/components/image/bgr-lab';
+import { DrawingLab } from '@/components/image/drawing-lab';
+import { MouseCallbackLab } from '@/components/image/mouse-lab';
+import { PlotFigure } from '@/components/image/plot-figure';
 import { LinkedListLab } from '@/components/linked-list/list-lab';
 import { FactList } from '@/components/primitives';
 import { ArrayVsListTable, SearchOutcomesTable } from '@/components/linked-list/tables';
@@ -67,6 +71,7 @@ const components = {
   ArrayVsListTable,
   AtomicCompositeFigure,
   BacktrackFigure,
+  BgrResizeLab,
   BigOLadder,
   BinaryConversionFigure,
   CallFlowFigure,
@@ -75,6 +80,7 @@ const components = {
   CircularListFigure,
   CircularQueueLab,
   DoublyLinkedFigure,
+  DrawingLab,
   Exercise,
   Exercises,
   ExpressionLab,
@@ -88,7 +94,9 @@ const components = {
   ImageArrayLab,
   LinkedListLab,
   ListAdtFigure,
+  MouseCallbackLab,
   ParenMatchFigure,
+  PlotFigure,
   PointerTrace,
   QueueLinkedFigure,
   QueueModelFigure,
